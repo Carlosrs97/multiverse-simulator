@@ -483,3 +483,9 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 .chip.hide-dead .ico{width:13px;height:13px}
 .chip.hide-dead:hover{color:var(--text,#fff)}
 .chip.hide-dead.on{border-color:var(--acc,#1fd1b0);color:var(--acc,#1fd1b0)}
+
+.inv i,.mt-r.inv i{position:relative}
+.qty{position:absolute;right:-5px;bottom:-5px;min-width:13px;height:13px;padding:0 3px;border-radius:7px;background:#0b0d12;border:1px solid currentColor;font:700 9px/11px Inter,system-ui;color:#fff;text-align:center}
+
+.comic-tag{color:#ffd83d}
+.ev.comic{border-color:rgba(255,216,61,.35)}

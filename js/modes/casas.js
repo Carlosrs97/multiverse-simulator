@@ -147,7 +147,34 @@ const EVENTS = [
   T("w",1,"{A} se ahoga cruzando el río con su armadura.","{A} drowns crossing the river in full armor.",{ k: [0] }),
   T("w",2,"Una flecha perdida de {A} alcanza a {B} en el único hueco de su armadura.","A stray arrow from {A} hits {B} in the only gap in {B:their} armor.",{ k: [1], by: [0], w: 0.6 }),
   T("w",2,"{A} y {B} se desafían en el campo de batalla. Los ejércitos se detienen para mirar. Gana {A}.","{A} and {B} challenge each other on the battlefield. Both armies stop to watch. {A} wins.",{ k: [1], by: [0], xp: [0], w: 1.2 }),
-  T("b",2,"{A} se levanta en mitad de la boda y declara su amor por {B}. Nadie sabe dónde mirar.","{A} stands up mid-wedding and declares {A:their} love for {B}. No one knows where to look.",{ w: 0.4 })
+  T("b",2,"{A} se levanta en mitad de la boda y declara su amor por {B}. Nadie sabe dónde mirar.","{A} stands up mid-wedding and declares {A:their} love for {B}. No one knows where to look.",{ w: 0.4 }),
+  // ---- más intrigas ----
+  T("c",1,"{A} organiza un torneo en honor de {hA}. Media corte acude.","{A} holds a tournament in honor of {hA}. Half the court attends.",{ fx: (X, a) => { X.stat(a, "diplo", 8); X.stat(a, "wealth", -8); } }),
+  T("c",2,"{A} gana el torneo derribando a {B} en la última justa.","{A} wins the tournament by unhorsing {B} in the final joust.",{ xp: [0], fx: (X, a, b) => X.add(b, a, -15) }),
+  T("c",2,"{A} muere en el torneo: la lanza de {B} atraviesa su escudo.","{A} dies in the tournament: {B}'s lance pierces {A:their} shield.",{ k: [0], by: [1], w: 0.6 }),
+  T("c",2,"{A} intercepta una carta secreta de {B}. Ahora sabe demasiado.","{A} intercepts a secret letter from {B}. Now {A:they} knows too much.",{ xp: [0], fx: (X, a, b) => X.add(b, a, -20) }),
+  T("c",2,"{A} chantajea a {B} con sus secretos y le saca una fortuna.","{A} blackmails {B} with {B:their} secrets and squeezes out a fortune.",{ fx: (X, a, b) => { X.stat(a, "wealth", 15); X.stat(b, "wealth", -15); X.add(b, a, -40); } }),
+  T("c",1,"{A} compra mercenarios para {hA}.","{A} hires mercenaries for {hA}.",{ req: (X, a) => X.H(a).wealth >= 25, fx: (X, a) => { X.stat(a, "wealth", -18); X.stat(a, "army", 18); } }),
+  T("c",1,"Un mal invierno vacía los graneros de {hA}.","A harsh winter empties {hA}'s granaries.",{ fx: (X, a) => { X.stat(a, "wealth", -12); X.stat(a, "army", -6); } }),
+  T("c",1,"{A} descubre a un espía en su propia casa y lo cuelga en la muralla.","{A} uncovers a spy in {A:their} own house and hangs him from the walls.",{ xp: [0], fx: (X, a) => X.stat(a, "diplo", -4) }),
+  T("c",2,"{A} desafía a {B} a duelo por una ofensa a su familia. {B} cae.","{A} challenges {B} to a duel over an insult to the family. {B} falls.",{ k: [1], by: [0] }),
+  T("c",2,"{A} empuja a {B} desde lo alto de la torre.","{A} pushes {B} from the top of the tower.",{ k: [1], by: [0], w: 0.7 }),
+  T("c",1,"{A} desaparece en mitad de la noche. Solo encuentran su capa en el río.","{A} vanishes in the night. Only {A:their} cloak is found in the river.",{ k: [0], w: 0.6 }),
+  T("w",1,"{A} encuentra un vado secreto y {hA} cruza el río sin pérdidas.","{A} finds a secret ford and {hA} crosses the river without losses.",{ xp: [0], fx: (X, a) => X.stat(a, "army", 6) }),
+  T("w",2,"{A} y {B} cabalgan juntos en la vanguardia y rompen las líneas enemigas.","{A} and {B} ride together in the vanguard and break the enemy lines.",{ side: [[0, 1]], xp: [0, 1], fx: (X, a, b) => X.both(a, b, 12) }),
+  T("w",2,"{A} perdona la vida a {B} en el campo de batalla. {B} no lo olvidará.","{A} spares {B}'s life on the battlefield. {B} won't forget it.",{ fx: (X, a, b) => { X.add(b, a, 45); X.mem(b, "saved", { b: a }); } }),
+  T("w",2,"{A} cae en una emboscada de {B} en el paso de montaña.","{A} falls into {B}'s ambush in the mountain pass.",{ k: [0], by: [1] }),
+  T("w",1,"El caballo de {A} se desboca y le arrastra lejos del combate.","{A}'s horse bolts and drags {A:them} away from the fight.",{ wound: [0] }),
+  // ---- cómicos y muertes estúpidas ----
+  T("c",1,"{A} se queda dormid{A:o} en pleno consejo y ronca. Nadie se atreve a despertarle.","{A} falls asleep in the middle of the council and snores. Nobody dares wake {A:them}.",{kind:"comic"}),
+  T("c",2,"{A} confunde a {B} con un criado y le pide más vino. {B} no lo olvidará.","{A} mistakes {B} for a servant and asks for more wine. {B} won't forget it.",{kind:"comic",fx:(X,a,b)=>X.add(b,a,-20)}),
+  T("c",1,"El bufón de {hA} imita a {A} delante de toda la corte. Es muy buena imitación.","{hA}'s jester impersonates {A} in front of the whole court. It's a very good impression.",{kind:"comic",fx:(X,a)=>X.stat(a,"diplo",-3)}),
+  T("c",1,"{A} intenta impresionar en el banquete partiendo un cerdo de un tajo. Se le escapa la espada.","{A} tries to impress at the feast by splitting a pig in one stroke. The sword slips out of {A:their} hand.",{kind:"comic"}),
+  T("c",1,"{A} se atraganta con un hueso de pollo en el banquete.","{A} chokes on a chicken bone at the feast.",{k:[0],kind:"stupid",w:0.5}),
+  T("c",1,"{A} intenta montar el caballo más salvaje del reino para presumir.","{A} tries to ride the wildest horse in the realm to show off.",{k:[0],kind:"stupid",w:0.5}),
+  T("c",1,"{A} se cae por las escaleras del castillo cargando un barril de vino.","{A} falls down the castle stairs carrying a barrel of wine.",{k:[0],kind:"stupid",w:0.5}),
+  T("w",1,"{A} carga contra el enemigo… en la dirección equivocada.","{A} charges at the enemy… in the wrong direction.",{kind:"comic"}),
+  T("w",1,"{A} se pone la armadura al revés antes de la batalla y no ve nada.","{A} puts {A:their} armor on backwards before the battle and can't see a thing.",{k:[0],kind:"stupid",w:0.4})
 ];
 
 export const casas = {

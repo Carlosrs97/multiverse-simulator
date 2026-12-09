@@ -127,6 +127,11 @@ export const MEMORY_TEXT = {
 
 // Supervivencia: hambre, sed y heridas que empeoran.
 export const SURVIVAL_TEXT = {
+  forageWater: L("{A} encuentra agua limpia y llena una botella más.", "{A} finds clean water and fills another bottle."),
+  forageFood: L("{A} consigue algo de comida y la guarda para después.", "{A} gathers some food and saves it for later."),
+  poolWater: L("{A} reparte parte de su agua con {B}.", "{A} shares some of {A:their} water with {B}."),
+  poolFood: L("{A} reparte parte de su comida con {B}.", "{A} shares some of {A:their} food with {B}."),
+  baseRest: L("{A} descansa en su base y la herida mejora.", "{A} rests at {A:their} base and the wound gets better."),
   woundWorse: L("La herida de {A} empeora: nadie se la ha tratado a tiempo.", "{A}'s wound gets worse: nobody treated it in time."),
   thirst: L("{A} lleva demasiado sin beber y le cuesta mantenerse en pie.", "{A} has gone too long without water and can barely stand."),
   hunger: L("El hambre empieza a pasarle factura a {A}.", "Hunger is starting to take its toll on {A}."),

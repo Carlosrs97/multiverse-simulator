@@ -19,9 +19,11 @@ export const T = (ph, n, es, en, o = {}) => ({
   side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null
 });
 
-export const DEFAULT_CFG = { mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "normal", start: "group", links: [] };
+export const DEFAULT_CFG = { mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
 export const MAX_LV = 10;
 const MAX_INV = 6;
+// Agua y comida se acumulan (hasta 4 de cada); el resto de objetos, uno de cada.
+export const STACK = { water: 4, food: 4 };
 const ri = (n) => Math.floor(Math.random() * n);
 const pick = (a) => a[ri(a.length)];
 const clamp = (v, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
@@ -212,9 +214,15 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     if (cfg.rel) for (const a of group) for (const b of group) if (a !== b) X.add(a, b, 15);
     return id;
   };
-  const give = (p, item) => { if (p.inv.length < MAX_INV && !p.inv.includes(item)) { p.inv.push(item); return true; } return false; };
+  const give = (p, item) => {
+    const n = p.inv.filter((i) => i === item).length, kinds = new Set(p.inv).size;
+    if (n ? n < (STACK[item] || 1) : kinds < MAX_INV) { p.inv.push(item); return true; }
+    return false;
+  };
 
-  // Una muerte deja huella en quien quería a la víctima, sube el nivel de quien mata y debilita su casa.
+  // Probabilidad de encontrar [agua, comida] cada fase según el terreno.
+const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], meadow: [0.4, 0.45], mountain: [0.4, 0.15], desert: [0.1, 0.08], caves: [0.45, 0.15], ruins: [0.3, 0.3] };
+// Una muerte deja huella en quien quería a la víctima, sube el nivel de quien mata y debilita su casa.
   function kill(v, killer, ph, ev, dead) {
     const wasAl = v.al;
     leave(v); v.al = wasAl; // se recuerda su alianza un momento para quien la llore
@@ -395,21 +403,30 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       }
       if (food) {
         const bio = MAP ? MAP.zones[p.z].bio : null, atBase = MAP && baseHere(p);
-        p.thirst += (p.inv.includes("water") ? 0.5 : 1) * (bio === "desert" ? 1.5 : 1) * (atBase ? 0.5 : 1);
+        p.thirst += (p.inv.includes("water") ? 0.5 : 0.75) * (bio === "desert" ? 1.5 : 1) * (atBase ? 0.5 : 1);
         p.hunger += 0.5 * (atBase ? 0.5 : 1);
+        // Buscar agua y comida: es fácil encontrar algo, sobre todo con buen terreno o desde la base.
+        const [fw, ff] = FORAGE[bio] || [0.45, 0.35], boost = atBase ? 1.5 : 1;
+        if (Math.random() < fw * boost && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
+        if (Math.random() < ff * boost && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
         if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
         // Con cantimplora siempre se bebe a tiempo.
-        if (p.thirst >= 2 && p.inv.includes("water")) { p.thirst = 0; evs.push({ p, text: SV.drink, kind: "drink", pri: 0, used: "water" }); }
+        if (p.thirst >= 2 && p.inv.includes("water")) { p.inv.splice(p.inv.indexOf("water"), 1); p.thirst = 0; evs.push({ p, text: SV.drink, kind: "drink", pri: 0, used: "water" }); }
         if (p.hunger >= 2.5 && p.inv.includes("food")) { p.inv.splice(p.inv.indexOf("food"), 1); p.hunger = 0; evs.push({ p, text: SV.eat, kind: "eat", pri: 0, used: "food" }); }
         // Aliados, compañeros y amigos comparten lo que tienen (en el mapa, solo si están en la misma zona).
         const near = (q) => q !== p && q.alive && (!MAP || q.z === p.z);
         const helper = (item) => alive().filter((q) => near(q) && q.inv.includes(item) && (sameSide(p, q) || R[q.id][p.id] >= 50)).sort((x, y) => R[y.id][p.id] - R[x.id][p.id])[0];
-        if (p.thirst >= 2) { const q = helper("water"); if (q) { p.thirst = 0; X.add(p, q, 10); evs.push({ p: q, q: p, text: SV.shareWater, kind: "share", pri: 1, used: "water" }); } }
+        if (p.thirst >= 2) { const q = helper("water"); if (q) { q.inv.splice(q.inv.indexOf("water"), 1); p.thirst = 0; X.add(p, q, 10); evs.push({ p: q, q: p, text: SV.shareWater, kind: "share", pri: 1, used: "water" }); } }
         if (p.hunger >= 2.5) { const q = helper("food"); if (q) { q.inv.splice(q.inv.indexOf("food"), 1); p.hunger = 0; q.hunger = Math.max(0, q.hunger - 1); X.add(p, q, 12); evs.push({ p: q, q: p, text: SV.shareFood, kind: "share", pri: 1, used: "food" }); } }
         if (p.thirst >= 3 && !p.warned.t) { p.warned.t = 1; say(SV.thirst, "worse", 1); }
         if (p.hunger >= 3 && !p.warned.h) { p.warned.h = 1; say(SV.hunger, "worse", 1); }
         if (p.thirst < 3) p.warned.t = 0;
         if (p.hunger < 3) p.warned.h = 0;
+      }
+      // Descansar en la base cura y anima.
+      if (MAP && baseHere(p)) {
+        p.mood = Math.min(95, p.mood + 3);
+        if (p.wounds > 0 && cfg.survival && Math.random() < 0.3) { p.wounds--; p.woundAge = 0; if (SV.baseRest) say(SV.baseRest, "lift", 1); }
       }
       // Fuera de la tormenta: daño o muerte.
       if (MAP && !inStorm(p.z)) {
@@ -443,17 +460,32 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       }
     }
     // Las muertes siempre se cuentan; del resto, solo unos pocos para no saturar.
+    // Las alianzas y equipos ponen en común el agua y la comida (en el mapa, quienes están juntos).
+    if (food) {
+      const groups = new Map();
+      for (const p of alive()) { if (p.al == null && !TEAMS) continue; const k = (MAP ? p.z + "|" : "") + sideKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+      for (const g of groups.values()) {
+        if (g.length < 2) continue;
+        for (const it of ["water", "food"]) {
+          const cnt = (p) => p.inv.filter((i) => i === it).length;
+          const rich = g.filter((p) => cnt(p) >= 2).sort((a, b) => cnt(b) - cnt(a))[0], poor = g.filter((p) => cnt(p) === 0)[0];
+          if (rich && poor && give(poor, it)) { rich.inv.splice(rich.inv.indexOf(it), 1); X.add(poor, rich, 5); evs.push({ p: rich, q: poor, text: it === "water" ? SV.poolWater : SV.poolFood, kind: "share", pri: 0, used: it }); }
+        }
+      }
+    }
     // Se eligen los más importantes, pero se cuentan en el orden en que pasaron
     // (primero la herida empeora, después se desangra), y nunca después de morir.
     const keep = new Set(evs.filter((e) => e.kind === "die"));
-    evs.filter((e) => e.kind !== "die").sort((a, b) => b.pri - a.pri).slice(0, 4).forEach((e) => keep.add(e));
+    const fg = evs.filter((e) => e.kind === "forage");
+    evs.filter((e) => e.kind !== "die" && (e.kind !== "forage" || e === fg[Math.floor(Math.random() * fg.length)])).sort((a, b) => b.pri - a.pri).slice(0, 4).forEach((e) => keep.add(e));
     for (const e of evs) {
       if (!keep.has(e)) continue;
       if (!e.p.alive || (e.q && !e.q.alive)) continue;
       if (e.kind === "die" && (over() || alive().length <= 1)) continue;
       const ev = cur = base(e.q ? [e.p, e.q] : [e.p], e.text);
-      ev.kind = e.text === MT.despair ? "despair" : e.kind === "die" ? "starve" : e.kind === "worse" || e.kind === "sad" ? "worse" : "relief";
+      ev.kind = e.text === MT.despair ? "despair" : e.kind === "die" ? "starve" : e.kind === "worse" || e.kind === "sad" ? "worse" : e.kind === "forage" ? "find" : "relief";
       if (e.used) ev.used.push(e.used);
+      if (e.got) ev.got.push(e.got);
       if (MAP) ev.z = e.p.z;
       if (e.kind === "die") kill(e.p, null, ph, ev, dead);
       steps.push({ type: "ev", ev, left: alive().length, s: snap() });
@@ -473,7 +505,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       const z = g[0].z, nb = MAP.adj[z], c = { x: storm.cx, y: storm.cy };
       let to = z;
       if (!inStorm(z, 20)) to = nb.slice().sort((a, b) => dist(zc(a), c) - dist(zc(b), c))[0];
-      else if (!(baseHere(g[0]) && Math.random() < 0.75) && Math.random() < 0.55) {
+      else if (!(baseHere(g[0]) && Math.random() < 0.9) && Math.random() < 0.55) {
         const thirsty = g.some((p) => p.thirst >= 2 && !p.inv.includes("water")), hungry = g.some((p) => p.hunger >= 2);
         const bold = g.some((p) => has(p, "aggressive"));
         const opts = nb.filter((x) => inStorm(x, 10)).map((x) => {
@@ -506,9 +538,17 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     const here = alive().filter((p) => p.z === z);
     const ev = cur = base(g.all ? [] : here.slice(0, 6), g.t);
     ev.kind = "global"; ev.z = z; ev.gid = g.id;
-    g.fx({ X, z, here, all: alive(), kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
+    // Quien está en su base (y la base sigue en pie) casi siempre se libra de lo peor.
+    const saved = [];
+    const safe = (p) => { const b = baseHere(p); if (b && Math.random() < 0.85) { if (!saved.includes(p)) saved.push(p); return true; } return false; };
+    g.fx({ X, z, here, all: alive(), safe, kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
     steps.push({ type: "ev", ev, left: alive().length, s: snap() });
     cur = null;
+    const ok = saved.filter((p) => p.alive && baseHere(p));
+    if (ok.length && M.baseShelter) {
+      const e2 = cur = base(ok.slice(0, 1), M.baseShelter); e2.kind = "escape"; e2.z = ok[0].z;
+      steps.push({ type: "ev", ev: e2, left: alive().length, s: snap() }); cur = null;
+    }
   }
 
   // ---- final épico ----
@@ -706,6 +746,15 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
               cur = null;
               continue;
             }
+          }
+          // En su base, los peligros del entorno casi nunca acaban con nadie.
+          if (MAP && M.baseShelter && t.k.length && !t.by.length && !t.rel && t.k.some((i) => baseHere(act[i])) && Math.random() < 0.8) {
+            const who = t.k.map((i) => act[i]).filter((v) => baseHere(v));
+            ev = cur = base(who.slice(0, 1), M.baseSafe || M.baseShelter);
+            ev.kind = "escape"; ev.z = who[0].z;
+            steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+            cur = null;
+            continue;
           }
           if (ESC && t.k.length === 1 && !t.rel) {
             const v = act[t.k[0]], k = t.by.length ? act[t.by[0]] : null;

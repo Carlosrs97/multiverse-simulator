@@ -32,6 +32,8 @@ const S = Object.assign(
 );
 if (!MODES[S.mode]) S.mode = "arena";
 S.cfg = { ...DEFAULT_CFG, ...S.cfg, links: (S.cfg && S.cfg.links) || [] };
+// La letalidad por defecto pasó a ser baja: quien no la había cambiado a propósito, la recibe.
+if (!S.cfgV) { S.cfgV = 2; if (S.cfg.lethal === "normal") S.cfg.lethal = "low"; }
 S.cast.forEach((p) => { if (!GENDERS.includes(p.gender)) p.gender = "x"; if (!Array.isArray(p.traits)) p.traits = []; });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sin espacio: se sigue sin guardar */ } };
 const tx = (k, ...a) => { const v = UI[S.lang][k]; return typeof v === "function" ? v(...a) : v; };
@@ -290,7 +292,9 @@ function evHTML(st, fresh) {
   const link = al != null ? `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M12 30 Q50 -6 88 30"/></svg>` : "";
   const hearts = cls.includes("love") ? `<span class="hearts">${icon("heart")}${icon("heart")}${icon("heart")}</span>` : "";
   const tags = [
-    ...ev.got.map((k) => itemTag(k, tx("gets"))),
+    ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
+    ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
+    ev.kind === "stupid" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("stupidTag"))}</span></span>` : "",
     ...ev.loot.map((k) => itemTag(k, tx("loots"))),
     ...ev.stolen.map((k) => itemTag(k, tx("steals"))),
     ...(ev.used || []).map((k) => itemTag(k, tx("uses"))),
@@ -496,6 +500,9 @@ function buildMap() {
   bindMapHover();
 }
 // Ficha instantánea al pasar el ratón (o tocar) un jugador, una zona, una base o una tumba.
+// Inventario agrupado: agua y comida se acumulan y se muestran con su cantidad.
+const invGroups = (inv) => { const m = new Map(); inv.forEach((it) => m.set(it, (m.get(it) || 0) + 1)); return [...m]; };
+const qty = (n) => (n > 1 ? `<b class="qty">${n}</b>` : "");
 function mapTipHTML(target) {
   const st = game.steps[idx], s = st.s;
   const pd = target.closest(".pd");
@@ -508,7 +515,7 @@ function mapTipHTML(target) {
       <div class="mt-r"><span class="lv">${esc(tx("lvShort", lv))}</span>${kills ? `<span class="k">${esc(tx("killsN", kills))}</span>` : ""}${moodHTML(p, t[10])}${healthHTML(p, t)}</div>
       ${p.traits.length ? `<div class="mt-r">${traitChips(p.traits, "sm")}</div>` : ""}
       ${partner != null && s.p[partner][0] ? `<div class="mt-r pt">${icon("heart")}${esc(P(partner).name)}</div>` : ""}
-      ${inv.length ? `<div class="mt-r inv">${inv.map((it) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}</i>` : "").join("")}<small>${esc(inv.map((it) => items[it] ? items[it][S.lang] : it).join(", "))}</small></div>` : ""}`;
+      ${inv.length ? `<div class="mt-r inv">${invGroups(inv).map(([it, n]) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}${qty(n)}</i>` : "").join("")}<small>${esc(invGroups(inv).map(([it, n]) => (items[it] ? items[it][S.lang] : it) + (n > 1 ? " ×" + n : "")).join(", "))}</small></div>` : ""}`;
   }
   const g = target.closest(".grave, .base");
   if (g) return `<b>${esc(g.querySelector("title")?.textContent || "")}</b>`;
@@ -627,7 +634,7 @@ function strength(p, s) {
   const f = {};
   f.lv = lv * 1.0;
   f.weapon = Math.max(0, ...inv.map((i) => (items[i] && items[i].pow) || 0)) * 1.2;
-  f.items = inv.length * 0.3 + (inv.includes("shield") ? 0.8 : 0) + (inv.includes("medkit") ? 0.5 : 0);
+  f.items = new Set(inv).size * 0.3 + (inv.length - new Set(inv).size) * 0.12 + (inv.includes("shield") ? 0.8 : 0) + (inv.includes("medkit") ? 0.5 : 0);
   f.kills = kills * 0.6;
   f.health = -(cond || 0) * 1.1;
   f.mood = mood != null && game.cfg.mood ? (mood - 55) / 22 : 0;
@@ -781,7 +788,7 @@ function renderSide(fresh) {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
       const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : "";
       const old = prevS.p[p.id][3];
-      const items = m.items && alive ? `<div class="inv">${inv.map((it) => `<i class="${old.includes(it) ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}</i>`).join("")}</div>` : "";
+      const items = m.items && alive ? `<div class="inv">${invGroups(inv).map(([it, n]) => `<i class="${old.filter((o) => o === it).length >= n ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${n > 1 ? " ×" + n : ""}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}${qty(n)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
       const open = openMem === p.id;
       return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;

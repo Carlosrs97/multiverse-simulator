@@ -32,6 +32,9 @@ En todos los universos / In every universe:
 - **Finales épicos**: cuando quedan dos bandos y poca gente, la partida se decide en un duelo final por golpes (con presentación según su historia, uso de objetos, remontadas y golpe final) o en una batalla final por equipos. Si los dos últimos son pareja: sacrificio, traición o duelo entre lágrimas.
 - **Triángulos amorosos**: enamoramientos secretos, romances a escondidas, infidelidades descubiertas, elegir entre dos, celos que acaban en muerte. Y eventos poco probables que de vez en cuando lo cambian todo.
 - **Mapa a medida**: de 3×3 casillas para pocas personas a 9×7 para partidas enormes.
+- **Recursos acumulables**: agua y comida se encuentran con facilidad (más en lagos, bosques o desde la base), se guardan hasta 4 de cada y las alianzas y equipos los reparten entre sí.
+- **Bases que protegen**: quien está en su base casi siempre sobrevive a catástrofes y peligros del entorno, descansa, se cura y tiende a quedarse varios días.
+- **Momentos cómicos y muertes absurdas** en todos los universos.
 - **Gráficas** (pestaña del panel): favoritos para ganar con su probabilidad y por qué (nivel, armas, objetos, salud, ánimo, aliados, bajas, rasgos, casa, zona), cómo han cambiado las probabilidades a lo largo de la partida, supervivientes por fase y quién lleva más bajas.
 - **Mapa interactivo**: al pasar el ratón (o tocar) un jugador aparece al instante su ficha (equipo, zona, nivel, ánimo, salud, rasgos, pareja y objetos) y se resaltan los suyos; también hay ficha para zonas, bases y tumbas.
 - Menú de ajustes: relaciones, memoria, romance (no / distinto género / libre), drama, letalidad, cómo se llevan al empezar y relaciones de partida (parejas, amigos, familia, rivales).
