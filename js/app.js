@@ -439,27 +439,46 @@ function skipPhase() {
 }
 
 /* ---------- mapa (modo experimental) ---------- */
+// Pequeños dibujos de cada bioma (se repiten por casilla con un poco de azar fijo).
+const BIO_ART = {
+  forest: '<path d="M0-11 L8 3 H-8Z" fill="#1f5230"/><path d="M0-6 L9 8 H-9Z" fill="#245f37"/><rect x="-1.5" y="8" width="3" height="4" fill="#4b3622"/>',
+  meadow: '<path d="M-6 6 Q-5 -2 -3 6 M0 6 Q1 -4 2 6 M5 6 Q6 0 7 6" stroke="#9cc25a" stroke-width="1.6" fill="none"/><circle cx="-2" cy="-1" r="1.6" fill="#ffe27a"/>',
+  lake: '<path d="M-9 0 Q-6 -3 -3 0 T3 0 T9 0 M-7 6 Q-4 3 -1 6 T5 6" stroke="#7fc0f0" stroke-width="1.6" fill="none"/>',
+  swamp: '<ellipse cx="0" cy="6" rx="9" ry="3" fill="#2d4437"/><path d="M-4 6 V-6 M0 6 V-9 M4 6 V-4" stroke="#7d8f5a" stroke-width="1.6"/><ellipse cx="0" cy="-10" rx="1.6" ry="3" fill="#8b6a3e"/>',
+  mountain: '<path d="M-11 9 L-2 -9 L7 9Z" fill="#55525c"/><path d="M-5.5 -2 L-2 -9 L1.5 -2 L-1 -4Z" fill="#e8eef5"/><path d="M1 9 L7 -2 L13 9Z" fill="#4a4751"/>',
+  ruins: '<rect x="-8" y="-6" width="4" height="15" fill="#9a7b62"/><rect x="2" y="0" width="4" height="9" fill="#9a7b62"/><path d="M-9 -7 H-3 M1 -1 H7" stroke="#b89a7f" stroke-width="2"/>',
+  desert: '<path d="M-11 6 Q-4 -3 3 6 M-2 8 Q5 1 11 8" stroke="#d8b26e" stroke-width="1.8" fill="none"/><path d="M6 -6 V4 M6 -2 H9 V-5 M6 0 H3 V-3" stroke="#5d8a3a" stroke-width="1.8" fill="none"/>',
+  caves: '<path d="M-10 9 Q-10 -8 0 -8 Q10 -8 10 9Z" fill="#2b2731"/><path d="M-5 9 Q-5 -2 0 -2 Q5 -2 5 9Z" fill="#0d0b10"/>'
+};
+const seeded = (n) => { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
 function buildMap() {
   const box = $("mapBox");
   if (!game.map) { box.hidden = true; box.innerHTML = ""; return; }
   const M2 = game.map, W = M2.w * 100, H = M2.h * 100, bio = GM().biomes;
-  const zones = M2.zones.map((z, i) => `<g class="zone" data-z="${i}"><rect x="${z.x * 100 + 3}" y="${z.y * 100 + 3}" width="94" height="94" rx="14" fill="${bio[z.bio].c}"/><text x="${z.x * 100 + 10}" y="${z.y * 100 + 19}">${esc(z.name[S.lang])}</text></g>`).join("");
+  const zones = M2.zones.map((z, i) => {
+    const art = [0, 1, 2].map((k) => { const x = z.x * 100 + 22 + seeded(i * 3 + k) * 56, y = z.y * 100 + 40 + seeded(i * 7 + k) * 44; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
+    const shade = (seeded(i * 13) - 0.5) * 0.18;
+    return `<g class="zone" data-z="${i}"><rect x="${z.x * 100}" y="${z.y * 100}" width="100" height="100" fill="${bio[z.bio].c}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text><title></title></g>`;
+  }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text><title>${esc(p.name)}</title></g>`).join("");
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tx("mapLbl"))}">
     <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
-    <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern></defs>
-    ${zones}<g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stRing" fill="none"/>
-    <g id="mapDots">${dots}</g></svg>
-    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(tx("stormLbl"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span></div>`;
+    <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
+    <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
+    <g clip-path="url(#mapClip)">${zones}<path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
+    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
+    <g id="mapDots">${dots}</g></g></svg>
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(tx("stormLbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span><span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
 }
 function updateMap() {
   if (!game.map || idx < 0) return;
-  const st = game.steps[idx], s = st.s, m = s.m;
-  const [cx, cy, r] = m.st;
-  for (const id of ["stHole", "stRing"]) { const c = $(id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r); c.style.cx = cx + "px"; c.style.cy = cy + "px"; c.style.r = r + "px"; }
-  const byZone = {};
-  game.P.forEach((p) => { if (s.p[p.id][0]) (byZone[m.z[p.id]] = byZone[m.z[p.id]] || []).push(p); });
+  const st = game.steps[idx], s = st.s, m = s.m, bio = GM().biomes;
+  const [cx, cy, r, rn] = m.st;
+  const circ = (id, rad) => { const c = $(id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", rad); c.style.cx = cx + "px"; c.style.cy = cy + "px"; c.style.r = rad + "px"; };
+  circ("stHole", r); circ("stRing", r); circ("stNext", rn ?? r);
+  const byZone = {}, graves = {};
+  game.P.forEach((p) => { const z = m.z[p.id]; if (s.p[p.id][0]) (byZone[z] = byZone[z] || []).push(p); else (graves[z] = graves[z] || []).push(p); });
   game.P.forEach((p) => {
     const g = $("pd" + p.id), alive = s.p[p.id][0];
     if (!alive) { g.style.opacity = 0; return; }
@@ -470,15 +489,27 @@ function updateMap() {
     const al = s.p[p.id][2];
     g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
   });
+  // Tumbas: dónde cayó cada uno.
+  $("mapGraves").innerHTML = Object.entries(graves).map(([z, ps]) => {
+    const Z = game.map.zones[z];
+    return ps.slice(0, 8).map((p, k) => `<g class="grave" transform="translate(${Z.x * 100 + 10 + (k % 8) * 11} ${Z.y * 100 + 92})"><path d="M-3.5 0V-6a3.5 3.5 0 0 1 7 0V0Z" fill="#c9ced8" stroke="#0b0d12" stroke-width="1"/><title>${esc(tx("graveOf", p.name))}</title></g>`).join("");
+  }).join("");
   const perZone = {};
   $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner]) => {
     const Z = game.map.zones[z], k = (perZone[z] = (perZone[z] || 0) + 1) - 1;
-    const x = Z.x * 100 + 80 - k * 16, y = Z.y * 100 + 82;
+    const x = Z.x * 100 + 82 - k * 18, y = Z.y * 100 + 80;
     const names = members.map((i) => P(i).name).join(", ");
-    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="M-9 2 L0 -8 L9 2 V9 H-9 Z" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(tx(alive ? "baseOf" : "baseRuin", names))}</title></g>`;
+    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="M-10 2 L0 -9 L10 2 V10 H-10 Z" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(tx(alive ? "baseOf" : "baseRuin", names))}</title></g>`;
   }).join("");
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
-  document.querySelectorAll("#mapBox .zone").forEach((g) => { g.classList.toggle("hl", +g.dataset.z === z); g.classList.toggle("boom", glob && +g.dataset.z === z); });
+  const hl = $("mapHl");
+  if (z != null) { const Z = game.map.zones[z]; hl.setAttribute("x", Z.x * 100 + 2); hl.setAttribute("y", Z.y * 100 + 2); hl.style.opacity = 1; hl.classList.toggle("boom", glob); } else hl.style.opacity = 0;
+  document.querySelectorAll("#mapBox .zone").forEach((g) => {
+    const i = +g.dataset.z, zz = game.map.zones[i], inside = Math.hypot(zz.x * 100 + 50 - cx, zz.y * 100 + 50 - cy) <= r;
+    g.classList.toggle("hl", i === z); g.classList.toggle("boom", glob && i === z);
+    const people = (byZone[i] || []).map((p) => p.name).join(", ");
+    g.querySelector("title").textContent = `${zz.name[S.lang]} · ${bio[zz.bio].n[S.lang]}${inside ? "" : " · " + tx("inStorm")}${people ? "\n" + people : ""}`;
+  });
 }
 
 /* ---------- panel lateral ---------- */
@@ -713,7 +744,7 @@ $("feed").addEventListener("click", (e) => { if (touch && e.target.closest(".av"
 let tipT = null;
 document.addEventListener("click", (e) => {
   if (!touch) return;
-  const el = e.target.closest(".av[title], .pd, .base, .inv i[title], .trc[title]");
+  const el = e.target.closest(".av[title], .pd, .base, .grave, .zone, .inv i[title], .trc[title]");
   if (!el) return;
   const name = el.getAttribute("title") || el.querySelector("title")?.textContent;
   if (!name) return;

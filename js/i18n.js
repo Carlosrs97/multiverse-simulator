@@ -15,7 +15,7 @@ export const UI = {
     linkTypes: { couple: "Pareja", friends: "Amigos", family: "Familia", rivals: "Rivales" },
     noLinks: "Ninguna todavía.",
     relTag: { couple: "Nueva pareja", friend: "Amistad", enemy: "Rencor", split: "Ruptura", neutral: "Se enfría" },
-    revengeTag: "Venganza", experimental: "experimental", mapLbl: "Mapa de la partida", stormLbl: "Tormenta", baseLbl: "Base",
+    revengeTag: "Venganza", experimental: "experimental", mapLbl: "Mapa de la partida", stormLbl: "Tormenta", baseLbl: "Base", nextStorm: "Next closing", graveLbl: "Fallen", graveOf: (n) => `${n} fell here`, inStorm: "inside the storm", nextStorm: "Próximo cierre", graveLbl: "Caídos", graveOf: (n) => `Aquí cayó ${n}`, inStorm: "en la tormenta",
     baseUp: "Nueva base", baseDown: "Base destruida", baseOf: (n) => `Base de ${n}`, baseRuin: (n) => `Restos de la base de ${n}`,
     briefStorm: (n) => (n <= 1 ? "La tormenta lo ha cubierto casi todo: queda una sola zona segura." : `La tormenta se cierra: quedan ${n} zonas seguras.`),
     briefBases: (n) => (n === 1 ? "Hay una base en pie." : `Hay ${n} bases en pie.`), membersN: (n) => (n === 1 ? "1 integrante" : `${n} integrantes`),

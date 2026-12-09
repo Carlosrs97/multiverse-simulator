@@ -70,6 +70,19 @@ const EVENTS = [
   T("c",2,"{A} cae por las escaleras de la torre. Nadie vio a {B} cerca… casi nadie.","{A} falls down the tower stairs. Nobody saw {B} nearby… almost nobody.",{ k: [0], by: [1] }),
   T("c",1,"{A} es acusad{A:o} de traición y ejecutad{A:o} al amanecer.","{A} is accused of treason and executed at dawn.",{ k: [0] }),
 
+  // corte: más intrigas
+  T("c",1,"Un bufón se burla de {A} en pleno banquete y toda la corte ríe.","A jester mocks {A} in the middle of a feast and the whole court laughs.",{ fx: (X, a) => X.stat(a, "diplo", -5) }),
+  T("c",2,"{A} manda interceptar las cartas de {hB}.","{A} has {hB}'s letters intercepted.",{ req: (X, a, b) => !same(X, a, b), fx: (X, a, b) => { X.stat(a, "diplo", 4); X.add(b, a, -15); } }),
+  T("c",1,"{A} organiza una cacería real y vuelve con un jabalí enorme.","{A} holds a royal hunt and comes back with a huge boar.",{ xp: [0], fx: (X, a) => { X.stat(a, "wealth", -5); X.stat(a, "diplo", 6); } }),
+  T("c",1,"Un incendio arrasa los graneros de {hA}.","A fire destroys {hA}'s granaries.",{ fx: (X, a) => X.stat(a, "wealth", -15) }),
+  T("c",1,"{A} desenmascara a un traidor dentro de {hA}.","{A} unmasks a traitor inside {hA}.",{ xp: [0], fx: (X, a) => X.stat(a, "diplo", 8) }),
+  T("c",1,"{A} compra el favor del Gran Maestre.","{A} buys the Grand Maester's favour.",{ req: (X, a) => X.H(a).wealth >= 12, fx: (X, a) => { X.stat(a, "wealth", -10); X.stat(a, "diplo", 10); } }),
+  T("c",2,"{A} reta a {B} a un duelo de honor y le vence.","{A} challenges {B} to an honour duel and wins.",{ k: [1], by: [0], req: (X, a, b) => !ally(X, a, b) && !same(X, a, b) }),
+  T("c",2,"{A} y {B} se casan en secreto.","{A} and {B} marry in secret.",{ kind: "ally", req: (X, a, b) => X.compat(a, b) && X.single(a) && X.single(b) && X.rel(a, b) >= 25,
+    fx: (X, a, b) => { X.couple(a, b); X.mem(a, "love", { b }); X.mem(b, "love", { b: a }); if (none(X, a, b)) X.setHs(a, b, "ally"); } }),
+  T("c",1,"{A} encarga una nueva espada a los mejores herreros de {hA}.","{A} commissions a new sword from {hA}'s finest smiths.",{ xp: [0], req: (X, a) => X.H(a).wealth >= 10, fx: (X, a) => X.stat(a, "wealth", -8) }),
+  T("c",2,"Los rumores de {A} manchan la reputación de {hB}.","{A}'s rumours stain {hB}'s reputation.",{ req: (X, a, b) => !same(X, a, b), fx: (X, a, b) => X.stat(b, "diplo", -10) }),
+  T("c",1,"Llegan refugiados a {hA} y {A} decide acogerlos.","Refugees arrive at {hA} and {A} takes them in.",{ fx: (X, a) => { X.stat(a, "army", 6); X.stat(a, "wealth", -6); X.stat(a, "diplo", 5); } }),
   // ======== LA CAMPAÑA: guerra ========
   T("w",2,"{A} gana una escaramuza contra {hB} sin perder un solo hombre.","{A} wins a skirmish against {hB} without losing a single soldier.",
     { w: 1.5, xp: [0], req: war, fx: (X, a, b) => { X.stat(a, "army", 4); X.stat(b, "army", -10); } }),
@@ -89,6 +102,12 @@ const EVENTS = [
   T("w",1,"{A} pierde un castillo, pero salva la vida.","{A} loses a castle but keeps {A:their} life.",{ fx: (X, a) => { X.stat(a, "wealth", -10); X.stat(a, "army", -5); } }),
   T("w",2,"{A} y {B} levantan el asedio y se retiran.","{A} and {B} lift the siege and retreat.",{ side: true }),
   T("w",1,"{A} se retira a tiempo y salva a sus tropas.","{A} retreats in time and saves {A:their} troops.",{ fx: (X, a) => X.stat(a, "army", 3) }),
+  T("w",2,"{A} envenena los pozos del campamento de {hB}.","{A} poisons the wells of {hB}'s camp.",{ req: war, fx: (X, a, b) => X.stat(b, "army", -12) }),
+  T("w",1,"{A} construye máquinas de asedio con el oro de {hA}.","{A} builds siege engines with {hA}'s gold.",{ req: (X, a) => X.H(a).wealth >= 15, fx: (X, a) => { X.stat(a, "wealth", -15); X.stat(a, "army", 15); } }),
+  T("w",1,"Una tormenta hunde parte de la flota de {hA}.","A storm sinks part of {hA}'s fleet.",{ fx: (X, a) => X.stat(a, "army", -10) }),
+  T("w",2,"{A} captura a {B} y pide un rescate a {hB}.","{A} captures {B} and demands a ransom from {hB}.",{ req: war, wound: [1], fx: (X, a, b) => { X.stat(a, "wealth", 20); X.stat(b, "wealth", -20); X.add(b, a, -40); } }),
+  T("w",1,"{A} pasa la noche en vela antes de la batalla.","{A} lies awake all night before the battle."),
+  T("w",2,"{A} cae prisioner{A:o} de {B}, que ordena ejecutarl{A:o} al amanecer.","{A} is captured by {B}, who orders {A:their} execution at dawn.",{ k: [0], by: [1], req: (X, a, b) => war(X, b, a) }),
   // campaña: con muerte
   T("w",2,"Batalla entre {hA} y {hB}: {A} vence a {B} en el campo.","Battle between {hA} and {hB}: {A} defeats {B} on the field.",
     { w: 3, k: [1], by: [0], req: war, fx: (X, a, b) => { X.stat(b, "army", -14); X.stat(a, "army", -4); } }),

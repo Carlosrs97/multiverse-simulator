@@ -153,7 +153,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p)]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
-    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r)] } : null,
+    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
     hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
   });
   const allied = (a, b) => a.al != null && a.al === b.al;
@@ -299,6 +299,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   // rasgo: cuánto le "pega" a {A} cada plantilla
   const traitMul = (a) => (t) => {
     let m = 1;
+    if (t.need) m *= 2.5; // quien lleva un objeto tiende a usarlo
     if (t.love) m *= has(a, "romantic") ? 3 : 1;
     if (t.pref === "high") m *= has(a, "kind") ? 2 : has(a, "aggressive") ? 0.5 : 1;
     if (t.pref === "low") m *= has(a, "aggressive") ? 2.5 : has(a, "kind") ? 0.3 : 1;

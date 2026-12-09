@@ -319,9 +319,18 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 .mapbox{position:sticky;top:72px;z-index:5;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:0 18px 40px -20px #000}
 .mapbox svg{display:block;width:100%;height:auto;max-height:42vh}
 @media(max-width:720px){.mapbox svg{max-height:30vh}}
-.mapbox .zone rect{stroke:rgba(0,0,0,.35);stroke-width:2;transition:stroke .3s,filter .3s}
-.mapbox .zone text{font:600 10.5px Inter,sans-serif;fill:rgba(255,255,255,.78);pointer-events:none}
-.mapbox .zone.hl rect{stroke:#fff;stroke-width:4}
+.mapbox .zone rect{transition:filter .3s}
+.mapbox .grid{stroke:rgba(0,0,0,.28);stroke-width:1.5;fill:none;pointer-events:none}
+.mapbox .zone.hl rect{filter:brightness(1.35)!important}
+#mapHl{stroke:#fff;stroke-width:4;transition:x .4s ease,y .4s ease,opacity .3s;pointer-events:none}
+#mapHl.boom{stroke:#c78bff;stroke-width:6}
+.mapbox .zone.hl text{fill:#fff}
+#stNext{stroke:rgba(255,255,255,.55);stroke-width:2;stroke-dasharray:3 7;pointer-events:none;transition:r 1s ease,cx 1s ease,cy 1s ease}
+.grave{opacity:.85}
+.legend i.lnext{background:none;border:2px dashed rgba(255,255,255,.6);border-radius:50%}
+.legend i.lgrave{background:#c9ced8;border-radius:6px 6px 1px 1px;width:9px}
+.mapbox .zone text{font:700 10px Inter,sans-serif;fill:rgba(255,255,255,.85);pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.45);stroke-width:2.5px}
+
 .mapbox .zone.boom rect{animation:boom .9s ease 2}
 @keyframes boom{50%{filter:brightness(1.8) saturate(1.5)}}
 .mapbox .storm{pointer-events:none}
