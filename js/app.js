@@ -478,9 +478,9 @@ function buildMap() {
         [0, 1].map((k) => `<g transform="translate(${X0 + 34 + k * 30} ${Y0 + 32 + k * 8})" opacity=".8">${BIO_ART[z.bio]}</g>`).join("")
       : [0, 1, 2].map((k) => { const x = X0 + 18 + seeded(i * 3 + k) * 64, y = Y0 + 28 + seeded(i * 7 + k) * 26; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
     const ground = z.bio === "lake" ? "#5f7f3a" : z.bio === "swamp" ? "#4c5f3c" : bio[z.bio].c;
-    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${ground}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text><title></title></g>`;
+    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${ground}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text></g>`;
   }).join("");
-  const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text><title>${esc(p.name)}</title></g>`).join("");
+  const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}" data-pid="${p.id}" aria-label="${esc(p.name)}"><g class="pdi"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text></g></g>`).join("");
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tx("mapLbl"))}">
     <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
@@ -488,8 +488,67 @@ function buildMap() {
     <g clip-path="url(#mapClip)">${zones}<path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
     <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
     <g id="mapDots">${dots}</g></g></svg>
+    <div class="mtip" id="mapTip" hidden></div>
     <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(tx("stormLbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span><span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
+  bindMapHover();
+}
+// Ficha instantánea al pasar el ratón (o tocar) un jugador, una zona, una base o una tumba.
+function mapTipHTML(target) {
+  const st = game.steps[idx], s = st.s;
+  const pd = target.closest(".pd");
+  if (pd) {
+    const p = P(+pd.dataset.pid), t = s.p[p.id];
+    if (!t[0]) return null;
+    const [, kills, , inv, partner, lv] = t, items = GM().items || {};
+    const z = game.map.zones[s.m.z[p.id]];
+    return `<div class="mt-h">${av(p, { al: t[2] })}<div><b>${esc(p.name)}</b><small>${esc(gName(p.g))} · ${esc(z.name[S.lang])}</small></div></div>
+      <div class="mt-r"><span class="lv">${esc(tx("lvShort", lv))}</span>${kills ? `<span class="k">${esc(tx("killsN", kills))}</span>` : ""}${moodHTML(p, t[10])}${healthHTML(p, t)}</div>
+      ${p.traits.length ? `<div class="mt-r">${traitChips(p.traits, "sm")}</div>` : ""}
+      ${partner != null && s.p[partner][0] ? `<div class="mt-r pt">${icon("heart")}${esc(P(partner).name)}</div>` : ""}
+      ${inv.length ? `<div class="mt-r inv">${inv.map((it) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}</i>` : "").join("")}<small>${esc(inv.map((it) => items[it] ? items[it][S.lang] : it).join(", "))}</small></div>` : ""}`;
+  }
+  const g = target.closest(".grave, .base");
+  if (g) return `<b>${esc(g.querySelector("title")?.textContent || "")}</b>`;
+  const zg = target.closest(".zone");
+  if (zg) {
+    const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st;
+    const here = game.P.filter((p) => s.p[p.id][0] && s.m.z[p.id] === i);
+    const inside = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r;
+    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(tx("inStorm"))}</small>${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
+  }
+  return null;
+}
+function bindMapHover() {
+  const box = $("mapBox"), svg = box.querySelector("svg"), tip = $("mapTip");
+  let last = null;
+  const place = (e) => {
+    const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(6, Math.min(r.width - w - 6, x + (x > r.width / 2 ? -w - 14 : 14))) + "px";
+    tip.style.top = Math.max(6, Math.min(r.height - h - 6, y - h / 2)) + "px";
+  };
+  const show = (e) => {
+    const t = e.target.closest(".pd, .grave, .base, .zone");
+    if (t !== last) {
+      last = t;
+      svg.classList.remove("focus");
+      svg.querySelectorAll(".pd.mate").forEach((d) => d.classList.remove("mate"));
+      const html = t && idx >= 0 ? mapTipHTML(t) : null;
+      if (!html) { tip.hidden = true; return; }
+      tip.innerHTML = html; tip.hidden = false;
+      // Al señalar a alguien, se resaltan los suyos (equipo, alianza o pareja).
+      if (t.classList.contains("pd")) {
+        const s = game.steps[idx].s, p = P(+t.dataset.pid), al = s.p[p.id][2];
+        svg.classList.add("focus");
+        game.P.forEach((q) => { if (s.p[q.id][0] && (q === p || (al != null && s.p[q.id][2] === al) || (game.teams && q.g === p.g) || s.p[p.id][4] === q.id)) $("pd" + q.id).classList.add("mate"); });
+      }
+    }
+    if (!tip.hidden) place(e);
+  };
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointerleave", () => { last = null; tip.hidden = true; svg.classList.remove("focus"); svg.querySelectorAll(".pd.mate").forEach((d) => d.classList.remove("mate")); });
 }
 function updateMap() {
   if (!game.map || idx < 0) return;
@@ -528,7 +587,113 @@ function updateMap() {
     const i = +g.dataset.z, zz = game.map.zones[i], inside = Math.hypot(zz.x * 100 + 50 - cx, zz.y * 100 + 50 - cy) <= r;
     g.classList.toggle("hl", i === z); g.classList.toggle("boom", glob && i === z);
     const people = (byZone[i] || []).map((p) => p.name).join(", ");
-    g.querySelector("title").textContent = `${zz.name[S.lang]} · ${bio[zz.bio].n[S.lang]}${inside ? "" : " · " + tx("inStorm")}${people ? "\n" + people : ""}`;
+
+  });
+}
+
+/* ---------- gráficas: favoritos y evolución ---------- */
+// Paleta validada para el fondo oscuro del panel (5 series, en orden fijo).
+const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];
+// Fuerza de cada participante en un momento de la partida, a partir de todo lo que se sabe de él.
+function strength(p, s) {
+  const t = s.p[p.id]; if (!t[0]) return null;
+  const [, kills, al, inv, partner, lv, wounds, hunger, thirst, cond, mood] = t;
+  const items = GM().items || {};
+  const f = {};
+  f.lv = lv * 1.0;
+  f.weapon = Math.max(0, ...inv.map((i) => (items[i] && items[i].pow) || 0)) * 1.2;
+  f.items = inv.length * 0.3 + (inv.includes("shield") ? 0.8 : 0) + (inv.includes("medkit") ? 0.5 : 0);
+  f.kills = kills * 0.6;
+  f.health = -(cond || 0) * 1.1;
+  f.mood = mood != null && game.cfg.mood ? (mood - 55) / 22 : 0;
+  const tr = p.traits;
+  f.traits = (tr.includes("strong") ? 1.8 : 0) + (tr.includes("lucky") ? 1.8 : 0) + (tr.includes("cunning") ? 0.8 : 0) - (tr.includes("clumsy") ? 1.4 : 0) - (tr.includes("cowardly") ? 0.8 : 0);
+  f.allies = game.P.filter((q) => q !== p && s.p[q.id][0] && ((al != null && s.p[q.id][2] === al) || (game.teams && !game.houses && q.g === p.g) || partner === q.id)).length * 0.6;
+  if (game.houses && s.h) { const h = s.h[p.g]; f.house = h[0] / 20 + h[1] / 45 + h[2] / 45; }
+  if (game.map && s.m) {
+    const z = game.map.zones[s.m.z[p.id]], [cx, cy, r] = s.m.st;
+    f.zone = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r ? 0.8 : -2;
+    if (s.m.b.some((b) => b[3] && b[1] === s.m.z[p.id] && b[2].includes(p.id))) f.zone += 1;
+  }
+  return { total: Object.values(f).reduce((a, b) => a + b, 0), f };
+}
+// Probabilidades por persona o, si se juega por equipos/casas, por grupo.
+function odds(st) {
+  const s = st.s, byTeam = game.teams;
+  if (st.type === "win") {
+    const w = P(st.w);
+    return [{ key: byTeam ? "g" + w.g : "p" + w.id, label: byTeam ? gName(w.g) : w.name, ps: byTeam ? game.P.filter((p) => p.g === w.g && s.p[p.id][0]) : [w], pct: 100, f: null }];
+  }
+  const rows = new Map();
+  for (const p of game.P) {
+    const k = strength(p, s); if (!k) continue;
+    const key = byTeam ? "g" + p.g : "p" + p.id;
+    if (!rows.has(key)) rows.set(key, { key, label: byTeam ? gName(p.g) : p.name, ps: [], w: 0, f: {} });
+    const r = rows.get(key);
+    r.ps.push(p); r.w += Math.exp(k.total / 2.2);
+    for (const [n, v] of Object.entries(k.f)) r.f[n] = (r.f[n] || 0) + v;
+  }
+  const tot = [...rows.values()].reduce((a, r) => a + r.w, 0) || 1;
+  for (const r of rows.values()) for (const n in r.f) r.f[n] /= r.ps.length; // media por integrante
+  return [...rows.values()].map((r) => ({ ...r, pct: (100 * r.w) / tot })).sort((a, b) => b.pct - a.pct);
+}
+const pctTxt = (v) => (v >= 10 ? Math.round(v) : v >= 1 ? v.toFixed(1) : v > 0 ? "<1" : "0") + "%";
+function statsHTML(st) {
+  const now = odds(st);
+  const top = now.slice(0, 8), max = Math.max(...top.map((r) => r.pct), 1);
+  const factorNames = tx("factors");
+  const fav = top.map((r, i) => {
+    const why = r.f ? Object.entries(r.f).filter(([, v]) => Math.abs(v) >= 0.3).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([n, v]) => `${factorNames[n]} ${v > 0 ? "+" : ""}${v.toFixed(1)}`).join(" · ") : "";
+    return `<li title="${esc(why)}"><div class="avs">${r.ps.slice(0, 3).map((p) => av(p)).join("")}</div><div class="fb"><span class="fn">${esc(r.label)}</span><span class="pbar"><i style="width:${Math.max(2, (100 * r.pct) / max)}%"></i></span>${why ? `<small>${esc(why)}</small>` : ""}</div><b class="fp">${pctTxt(r.pct)}</b></li>`;
+  }).join("");
+  // Evolución: un punto por cada fase vista hasta ahora.
+  const marks = [];
+  for (let i = 0; i <= idx; i++) if (game.steps[i].type === "phase" || i === idx) marks.push(i);
+  const series = now.slice(0, 5).map((r, k) => ({ key: r.key, label: r.label, color: SERIES[k], pts: marks.map((i) => (odds(game.steps[i]).find((o) => o.key === r.key) || { pct: 0 }).pct) }));
+  const alive = marks.map((i) => game.steps[i].left);
+  const killers = game.P.map((p) => [p, st.s.p[p.id][1]]).filter(([, k]) => k > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const kmax = killers.length ? killers[0][1] : 1;
+  const labels = marks.map((i) => (game.steps[i].t ? game.steps[i].t[S.lang] : tx("resultTitle")));
+  return `<div class="stats">
+    <h4>${esc(tx("favTitle"))}</h4><p class="sh">${esc(tx("favHint"))}</p>
+    <ol class="fav">${fav}</ol>
+    ${marks.length > 1 ? `<h4>${esc(tx("oddsTitle"))}</h4>
+    <div class="lg">${series.map((x) => `<span><i style="background:${x.color}"></i>${esc(x.label)}</span>`).join("")}</div>
+    <div class="fig chart" data-chart="odds" data-labels='${esc(JSON.stringify(labels))}' data-series='${esc(JSON.stringify(series))}'><svg></svg><div class="ctip" hidden></div></div>
+    <h4>${esc(tx("aliveTitle"))}</h4>
+    <div class="fig chart small" data-chart="alive" data-labels='${esc(JSON.stringify(labels))}' data-series='${esc(JSON.stringify([{ key: "alive", label: tx("aliveTitle"), color: SERIES[0], pts: alive }]))}'><svg></svg><div class="ctip" hidden></div></div>` : `<p class="none">${esc(tx("statsSoon"))}</p>`}
+    ${killers.length ? `<h4>${esc(tx("killsTitle"))}</h4><ol class="fav kills">${killers.map(([p, k]) => `<li><div class="avs">${av(p, { dead: !st.s.p[p.id][0] })}</div><div class="fb"><span class="fn">${esc(p.name)}</span><span class="pbar"><i style="width:${(100 * k) / kmax}%;background:${SERIES[1]}"></i></span></div><b class="fp">${k}</b></li>`).join("")}</ol>` : ""}
+  </div>`;
+}
+// Gráficas de línea en SVG a tamaño real, con cruz y tooltip al pasar el cursor o tocar.
+function bindCharts() {
+  document.querySelectorAll("#sideBody .chart").forEach((box) => {
+    const svg = box.querySelector("svg"), tip = box.querySelector(".ctip");
+    const series = JSON.parse(box.dataset.series), labels = JSON.parse(box.dataset.labels), pct = box.dataset.chart === "odds";
+    const draw = () => {
+      const W = box.clientWidth, H = box.clientHeight, L = pct ? 30 : 26, R = 8, T = 8, B = 18;
+      const n = labels.length, ymax = pct ? Math.max(10, Math.ceil(Math.max(...series.flatMap((x) => x.pts)) / 10) * 10) : Math.max(...series[0].pts);
+      const x = (i) => L + (n === 1 ? 0 : (i * (W - L - R)) / (n - 1)), y = (v) => T + (H - T - B) * (1 - v / (ymax || 1));
+      const ticks = [0, ymax / 2, ymax];
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.innerHTML = ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="gl"/><text x="${L - 5}" y="${y(t) + 3.5}" class="tk" text-anchor="end">${Math.round(t)}${pct ? "%" : ""}</text>`).join("") +
+        `<text x="${L}" y="${H - 4}" class="tk">${esc(labels[0])}</text><text x="${W - R}" y="${H - 4}" class="tk" text-anchor="end">${esc(labels[n - 1])}</text>` +
+        series.map((sr) => `<polyline fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${sr.pts.map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/><circle cx="${x(n - 1)}" cy="${y(sr.pts[n - 1])}" r="4" fill="${sr.color}" stroke="var(--panel)" stroke-width="2"/>`).join("") +
+        `<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/>`;
+      const cross = svg.querySelector(".cross");
+      const move = (cx) => {
+        const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((cx - r.left - L) / (W - L - R)) * (n - 1))));
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i));
+        tip.innerHTML = `<b>${esc(labels[i])}</b>` + series.slice().sort((a, b) => b.pts[i] - a.pts[i]).map((sr) => `<span><i style="background:${sr.color}"></i>${esc(sr.label)} <em>${pct ? pctTxt(sr.pts[i]) : sr.pts[i]}</em></span>`).join("");
+        tip.hidden = false;
+        tip.style.left = Math.min(W - tip.offsetWidth - 4, Math.max(4, x(i) + 10 - (x(i) > W / 2 ? tip.offsetWidth + 20 : 0))) + "px";
+      };
+      svg.onpointermove = (e) => move(e.clientX);
+      svg.onpointerdown = (e) => move(e.clientX);
+      svg.onpointerleave = () => { tip.hidden = true; cross.setAttribute("x1", -10); cross.setAttribute("x2", -10); };
+    };
+    draw();
+    new ResizeObserver(draw).observe(box);
   });
 }
 
@@ -568,6 +733,7 @@ function renderSide(fresh) {
   const st = game.steps[idx], s = st.s, prevS = fresh && idx > 0 ? game.steps[idx - 1].s : s, m = GM();
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
   $("rLeft").innerHTML = tx("left", st.left);
+  if (tab === "stats") { $("sideBody").innerHTML = statsHTML(st); bindCharts(); return; }
   if (tab === "rel") {
     const groups = [["couple", tx("couples")], ["friend", tx("friendships")], ["enemy", tx("grudges")]];
     const al = new Map();
@@ -764,7 +930,8 @@ $("feed").addEventListener("click", (e) => { if (touch && e.target.closest(".av"
 let tipT = null;
 document.addEventListener("click", (e) => {
   if (!touch) return;
-  const el = e.target.closest(".av[title], .pd, .base, .grave, .zone, .inv i[title], .trc[title]");
+  if (e.target.closest("#mapBox svg")) return;
+  const el = e.target.closest(".av[title], .inv i[title], .trc[title]");
   if (!el) return;
   const name = el.getAttribute("title") || el.querySelector("title")?.textContent;
   if (!name) return;

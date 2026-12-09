@@ -29,6 +29,8 @@ En todos los universos / In every universe:
 - Editor visual: tarjetas con nombre y foto, tamaño de grupo configurable, nombres de casa editables, pegar una lista.
 - Reproducción evento a evento (botón, barra espaciadora, flecha → o tocar la historia), modo automático, saltar fase, ir al final.
 - Panel lateral con dos pestañas: participantes (nivel, inventario, pareja, bajas y recuerdos al tocarlos) y relaciones (parejas, amistades, rencores, guerras y alianzas entre casas).
+- **Gráficas** (pestaña del panel): favoritos para ganar con su probabilidad y por qué (nivel, armas, objetos, salud, ánimo, aliados, bajas, rasgos, casa, zona), cómo han cambiado las probabilidades a lo largo de la partida, supervivientes por fase y quién lleva más bajas.
+- **Mapa interactivo**: al pasar el ratón (o tocar) un jugador aparece al instante su ficha (equipo, zona, nivel, ánimo, salud, rasgos, pareja y objetos) y se resaltan los suyos; también hay ficha para zonas, bases y tumbas.
 - Menú de ajustes: relaciones, memoria, romance (no / distinto género / libre), drama, letalidad, cómo se llevan al empezar y relaciones de partida (parejas, amigos, familia, rivales).
 - Efectos de sonido sintetizados con Web Audio (sin archivos), con botón para silenciar.
 - Clasificación final y botón para copiar la historia entera.
