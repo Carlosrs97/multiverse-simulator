@@ -558,12 +558,34 @@ function updateMap() {
   circ("stHole", r); circ("stRing", r); circ("stNext", rn ?? r);
   const byZone = {}, graves = {};
   game.P.forEach((p) => { const z = m.z[p.id]; if (s.p[p.id][0]) (byZone[z] = byZone[z] || []).push(p); else (graves[z] = graves[z] || []).push(p); });
+  // Cada uno ocupa su propio sitio dentro de la zona (fijo mientras no se mueva de zona);
+  // quienes protagonizan el evento actual se juntan en el centro de la escena.
+  const pos = {};
+  for (const [zi, list] of Object.entries(byZone)) {
+    const Z = game.map.zones[zi], pond = Z.bio === "lake" || Z.bio === "swamp";
+    const pts = list.map((p) => ({ p, x: Z.x * 100 + 14 + seeded(p.id * 31 + +zi * 7) * 72, y: Z.y * 100 + (pond ? 66 : 30) + seeded(p.id * 17 + +zi * 13) * (pond ? 24 : 58) }));
+    // Se separan un poco para no taparse.
+    for (let it = 0; it < 12; it++) for (const a of pts) for (const b of pts) if (a !== b) {
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 0.1;
+      if (d < 20) { const k = (20 - d) / 2 / d; a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k; }
+    }
+    for (const q of pts) pos[q.p.id] = { x: Math.max(Z.x * 100 + 11, Math.min(Z.x * 100 + 89, q.x)), y: Math.max(Z.y * 100 + (pond ? 62 : 26), Math.min(Z.y * 100 + 89, q.y)) };
+  }
+  const ev = st.type === "ev" ? st.ev : null;
+  if (ev && ev.kind !== "travel" && ev.kind !== "global" && ev.ids.length > 1) {
+    const ids = ev.ids.filter((id) => pos[id] || ev.k.includes(id));
+    const anchor = ids.map((id) => pos[id]).filter(Boolean);
+    if (anchor.length) {
+      const cx = anchor.reduce((a, b) => a + b.x, 0) / anchor.length, cy = anchor.reduce((a, b) => a + b.y, 0) / anchor.length;
+      ids.forEach((id, k) => { if (pos[id]) pos[id] = { x: cx + (k - (ids.length - 1) / 2) * 15, y: cy + (k % 2 ? 6 : -6) }; });
+    }
+  }
   game.P.forEach((p) => {
     const g = $("pd" + p.id), alive = s.p[p.id][0];
     if (!alive) { g.style.opacity = 0; return; }
-    const z = game.map.zones[m.z[p.id]], list = byZone[m.z[p.id]], i = list.indexOf(p);
-    const col = i % 4, row = Math.floor(i / 4) % 3;
-    g.style.transform = `translate(${z.x * 100 + 20 + col * 20}px, ${z.y * 100 + 60 + row * 15}px)`;
+    const { x, y } = pos[p.id];
+    g.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    g.classList.toggle("act", !!ev && ev.ids.includes(p.id));
     g.style.opacity = 1;
     const al = s.p[p.id][2];
     g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
