@@ -294,6 +294,9 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 .prshare p{color:var(--mute);font-size:14px;margin:4px 0 10px}
 .prshare textarea{width:100%;min-height:90px;margin:10px 0 8px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,monospace}
 .hs-chip{display:inline-block;font-size:11px;font-weight:700;color:var(--hc);background:color-mix(in srgb,var(--hc) 14%,transparent);border:1px solid color-mix(in srgb,var(--hc) 40%,transparent);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.mood-chip{display:inline-block;font-size:11px;font-weight:700;color:var(--hc);border:1px dashed color-mix(in srgb,var(--hc) 55%,transparent);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.ev.despair{border-color:#6b5a8a;background:linear-gradient(90deg,rgba(107,90,138,.18),var(--panel) 60%)}
+.ev.lift{background:linear-gradient(90deg,rgba(95,211,138,.1),var(--panel) 55%)}
 .hb{display:inline-flex;align-items:center;gap:2px;font:700 11px Inter;color:var(--hc)}
 .hb .ico{width:13px;height:13px}
 .alcard{background:var(--bg2);border-left:4px solid var(--al);border-radius:12px;margin-bottom:8px;animation:rise .3s ease both}

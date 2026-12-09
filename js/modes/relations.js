@@ -67,6 +67,12 @@ export const REL = [
 
 // Eventos que nacen de la memoria de cada participante.
 export const MEMORY_TEXT = {
+  // Estado de ánimo
+  sad: L("{A} está hundid{A:o}: apenas habla y casi no come.", "{A} is crushed: barely talking and hardly eating."),
+  lonely: L("{A} lleva demasiado tiempo sin nadie con quien hablar y la soledad empieza a pesar.", "{A} has gone too long without anyone to talk to, and the loneliness is starting to weigh."),
+  lifted: L("Estar con {B} le devuelve las ganas a {A}.", "Being with {B} gives {A} the will to keep going."),
+  held: L("{B} ve lo mal que está {A} y no se separa de su lado en toda la noche.", "{B} sees how bad {A} is doing and stays by {A:their} side all night."),
+  despair: L("{A} ya no puede con tanto dolor y deja de luchar. No llega a ver el amanecer.", "{A} can't bear the pain any longer and stops fighting. {A} doesn't live to see the dawn."),
   mournLove: L("{A} no deja de pensar en {X}. Su ausencia pesa más que el hambre.", "{A} can't stop thinking about {X}. The loss weighs more than hunger."),
   mournFriend: L("{A} recuerda a {X} y se jura seguir adelante por los dos.", "{A} remembers {X} and swears to keep going for both of them."),
   revengeFor: L("{A} encuentra a {B} y venga la muerte de {X}.", "{A} finds {B} and avenges {X}."),

@@ -19,7 +19,7 @@ export const T = (ph, n, es, en, o = {}) => ({
   side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null
 });
 
-export const DEFAULT_CFG = { survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "normal", start: "group", links: [] };
+export const DEFAULT_CFG = { mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "normal", start: "group", links: [] };
 export const MAX_LV = 10;
 const MAX_INV = 6;
 const ri = (n) => Math.floor(Math.random() * n);
@@ -32,7 +32,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const cfg = { ...DEFAULT_CFG, ...cfgIn };
   const REL = extra.rel || [], MT = extra.memText || {}, ESC = extra.escape || null;
   const n = cast.length;
-  const P = cast.map((c, i) => ({ id: i, name: c.name, img: c.img || null, gender: c.gender || "x", g: Math.floor(i / size), alive: true, kills: 0, lv: 1 + ri(3), wounds: 0, woundAge: 0, hunger: 0, thirst: 0, warned: {}, traits: cfg.traits ? (c.traits && c.traits.length ? c.traits.slice(0, 2) : extra.randomTraits ? extra.randomTraits() : []) : [], inv: [], al: null, partner: null, mem: [], fell: null }));
+  const P = cast.map((c, i) => ({ id: i, name: c.name, img: c.img || null, gender: c.gender || "x", g: Math.floor(i / size), alive: true, kills: 0, lv: 1 + ri(3), mood: 55 + ri(21), wounds: 0, woundAge: 0, hunger: 0, thirst: 0, warned: {}, traits: cfg.traits ? (c.traits && c.traits.length ? c.traits.slice(0, 2) : extra.randomTraits ? extra.randomTraits() : []) : [], inv: [], al: null, partner: null, mem: [], fell: null }));
   const R = Array.from({ length: n }, () => new Array(n).fill(0));
   // rasgo: ¿tiene p este rasgo?
   const has = (p, t) => p.traits.includes(t);
@@ -93,6 +93,16 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const dramaP = cfg.rel ? ({ low: 0.14, mid: 0.3, high: 0.48 }[cfg.drama] || 0.3) : 0;
   const relPool = REL.filter((t) => cfg.romance !== "off" || !t.love);
 
+  // ---- estado de ánimo (0 = desesperación, 100 = euforia) ----
+  const MOOD_MEM = { humiliated: -12, betrayed: -25, robbed: -8, attacked: -6, saved: 12, love: 15, rejected: -15, breakup: -22, jealous: -12, sacrificed: -10, avenged: 15, mourned: 6 };
+  function moodBy(p, d) {
+    if (!cfg.mood || !d || !p.alive) return;
+    if (d < 0 && (p.traits.includes("kind") || p.traits.includes("romantic"))) d *= 1.2;
+    if (d < 0 && p.traits.includes("aggressive")) d *= 0.8;
+    const old = p.mood; p.mood = Math.max(0, Math.min(100, p.mood + d));
+    if (cur && Math.abs(p.mood - old) >= 15) cur.mood.push([p.id, Math.round(p.mood - old)]);
+  }
+
   // ---- contexto que usan las plantillas con req()/fx() ----
   const X = {
     rel: (a, b) => R[a.id][b.id],
@@ -106,7 +116,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     has,
     set: (a, b, v) => { R[a.id][b.id] = clamp(v); },
     both: (a, b, v) => { X.add(a, b, v); X.add(b, a, v); },
-    mem: (p, t, o = {}) => { if (cfg.rel) p.mem.push({ t, b: o.b ? o.b.id : null, x: o.x != null ? o.x : null, at: steps.length, done: false }); },
+    mem: (p, t, o = {}) => { if (cfg.rel) p.mem.push({ t, b: o.b ? o.b.id : null, x: o.x != null ? o.x : null, at: steps.length, done: false }); moodBy(p, MOOD_MEM[t] || 0); },
     memHas: (p, t, q) => p.mem.some((m) => m.t === t && m.b === q.id),
     fam: (a, b) => fam.has(pk(a.id, b.id)),
     compat: (a, b) => cfg.rel && cfg.romance !== "off" && !X.fam(a, b) && (cfg.romance === "free" || (a.gender !== b.gender && a.gender !== "x" && b.gender !== "x")),
@@ -115,7 +125,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     couple: (a, b) => { a.partner = b.id; b.partner = a.id; R[a.id][b.id] = Math.max(R[a.id][b.id], 75); R[b.id][a.id] = Math.max(R[b.id][a.id], 75); },
     split: (a, b) => { a.partner = null; b.partner = null; },
     // habilidad
-    lv: (p, d = 1, fromKill = false) => { const old = p.lv; if (d > 0 && !fromKill && has(p, "wise")) d *= 2; p.lv = clamp(p.lv + d, 1, MAX_LV); if (cur && p.lv !== old) cur.lv.push([p.id, p.lv]); },
+    lv: (p, d = 1, fromKill = false) => { const old = p.lv; if (d > 0) moodBy(p, 3); if (d > 0 && !fromKill && has(p, "wise")) d *= 2; p.lv = clamp(p.lv + d, 1, MAX_LV); if (cur && p.lv !== old) cur.lv.push([p.id, p.lv]); },
     // casas
     H: (p) => H[p.g],
     hs: (a, b) => (a.g === b.g ? "same" : HS.get(pk(a.g, b.g)) || "none"),
@@ -150,7 +160,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     return out;
   };
   const snap = () => ({
-    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p)]),
+    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood)]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
     m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
@@ -210,7 +220,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     leave(v); v.al = wasAl; // se recuerda su alianza un momento para quien la llore
     v.alive = false; v.fell = ph.t;
     ev.k.push(v.id); dead.push(v.id); order.push(v.id);
-    if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); }
+    if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); moodBy(killer, has(killer, "kind") ? -12 : has(killer, "aggressive") ? 6 : -4); }
     v.inv = [];
     if (M.houses) X.stat(v, "army", -4);
     if (cfg.rel) for (const p of alive()) {
@@ -218,6 +228,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       const loved = p.partner === v.id, close = R[p.id][v.id] >= 50 || (v.al != null && p.al === v.al);
       if (!loved && !close) continue;
       if (killer) R[p.id][killer.id] = Math.min(R[p.id][killer.id], loved ? -95 : -65);
+      moodBy(p, loved ? -45 : fam.has(pk(p.id, v.id)) ? -30 : -18);
       p.mem.push({ t: "lost", b: killer ? killer.id : null, x: v.id, love: loved, at: steps.length, done: false });
     }
     if (v.partner != null) P[v.partner].partner = null;
@@ -226,7 +237,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   // Probabilidad de que {A} gane a {B} en un enfrentamiento: nivel, y en casas también ejército.
   // El mejor arma que lleve suma a su fuerza (cuchillo +1, arco/lanza +1,5, hacha +2).
   const weapon = (p) => Math.max(0, ...p.inv.map((i) => (M.items && M.items[i] && M.items[i].pow) || 0));
-  const power = (p) => p.lv + 2 + weapon(p) + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2; // rasgo; y el estado físico: herido, con hambre o con sed se pelea peor
+  const power = (p) => p.lv + 2 + weapon(p) + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2 + (cfg.mood ? (p.mood < 35 ? -1.5 : p.mood >= 80 ? 1 : 0) : 0); // rasgo; ánimo; y el estado físico: herido, con hambre o con sed se pelea peor
   const winChance = (a, b) => {
     let sa = power(a), sb = power(b);
     if (M.houses && a.g !== b.g) { sa += H[a.g].army / 12; sb += H[b.g].army / 12; }
@@ -268,7 +279,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
         const r = cfg.rel ? (R[a.id][p.id] + R[p.id][a.id]) / 80 : 0;
         const hs = TEAMS ? ({ war: 1.6, ally: -1.6 }[X.hs(a, p)] || 0) : 0;
         // rasgo: los afortunados y astutos salen menos como víctima; los agresivos, más como verdugo
-        const wv = rb === "V" ? cond(p) * 0.3 - (MAP && baseHere(p) ? 0.5 : 0) : 0;
+        const wv = rb === "V" ? cond(p) * 0.3 + (cfg.mood && p.mood < 30 ? 0.3 : 0) - (MAP && baseHere(p) ? 0.5 : 0) : 0;
         const tr = wv + (rb === "V" ? -(has(p, "lucky") ? 0.7 : 0) - (has(p, "cunning") ? 0.4 : 0) - (has(p, "strong") ? 0.6 : 0) + (has(p, "clumsy") ? 0.4 : 0) + (has(p, "cowardly") ? 0.3 : 0)
           : rb === "K" ? (has(p, "aggressive") ? 0.6 : 0) - (has(p, "cowardly") ? 0.6 : 0) - (has(p, "kind") ? 0.4 : 0) : 0);
         return s + tr + (ra === rb ? (friends ? 1 : 0) + r - hs : (friends ? 0 : 1) - r + hs);
@@ -317,7 +328,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   };
   const actorLethal = (a, l) => Math.min(0.95, l * (has(a, "aggressive") ? 1.3 : 1) * (has(a, "kind") || has(a, "cowardly") ? 0.75 : 1) * (1 + cond(a) * 0.12)); // rasgo y estado
 
-  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [] });
+  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
   const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
 
   // Eventos que salen de la memoria: llorar a alguien o vengarse (puede salir mal).
@@ -364,7 +375,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   // y quien está en estado crítico puede morir. Solo se cuentan los cambios importantes.
   const SV = extra.surv || null;
   function upkeep(ph, dead) {
-    if (!SV || (!cfg.survival && !MAP)) return;
+    if (!SV || (!cfg.survival && !MAP && !cfg.mood)) return;
     const food = !!M.survival && cfg.survival, evs = [];
     for (const p of shuffle(alive())) {
       if (over()) break;
@@ -405,6 +416,26 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
         if (Math.random() < 0.3 + 0.1 * p.wounds) { say(SV.stormDie, "die", 3); continue; }
         p.wounds = Math.min(3, p.wounds + 1); say(SV.stormHurt, "worse", 2);
       }
+      // Ánimo: la compañía de quien quieres levanta; la soledad, el hambre y el dolor hunden.
+      if (cfg.mood && MT.sad) {
+        const near = (q) => q !== p && q.alive && (!MAP || q.z === p.z);
+        const company = alive().filter((q) => near(q) && (sameSide(p, q) || p.partner === q.id || R[p.id][q.id] >= 50));
+        const before = p.mood;
+        if (company.length) p.mood = Math.min(90, p.mood + 6 + (company.some((q) => q.id === p.partner) ? 4 : 0));
+        else p.mood -= MAP || !alive().some((q) => q !== p && (sameSide(p, q) || R[p.id][q.id] >= 50)) ? 4 : 1;
+        if (cond(p) >= 2) p.mood -= 3;
+        p.mood = Math.max(0, Math.min(100, p.mood));
+        if (company.length && before < 40 && p.mood >= 40) evs.push({ p, q: company[0], text: MT.lifted, kind: "lift", pri: 1 });
+        if (!company.length && before >= 45 && p.mood < 45 && MAP) say(MT.lonely, "sad", 0);
+        if (p.mood < 30 && !p.warned.m) { p.warned.m = 1; say(MT.sad, "sad", 1); }
+        if (p.mood >= 40) p.warned.m = 0;
+        // Al límite: alguien cercano puede sostenerle; si no hay nadie, puede dejar de luchar.
+        if (p.mood < 12 && alive().length > 1 && Math.random() < 0.22) {
+          const helper = company.filter((q) => q.mood >= 35).sort((x, y) => R[y.id][p.id] - R[x.id][p.id])[0];
+          if (helper) { p.mood += 30; X.add(p, helper, 25); evs.push({ p, q: helper, text: MT.held, kind: "lift", pri: 2 }); }
+          else if (cfg.despair) { say(MT.despair, "die", 3); continue; }
+        }
+      }
       const c = cond(p);
       if (cfg.survival && c >= 3.5 && alive().length > 1 && Math.random() < 0.09 + (c - 3.5) * 0.1) {
         const cause = p.wounds * 1.2 >= Math.max(p.thirst - 2, (p.hunger - 2) * 0.7) ? SV.dieWounds : p.thirst - 2 >= (p.hunger - 2) * 0.7 ? SV.dieThirst : SV.dieHunger;
@@ -418,7 +449,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       if (e.kind !== "die" && shown >= 4) continue;
       if (e.kind === "die" && (over() || !e.p.alive || alive().length <= 1)) continue;
       const ev = cur = base(e.q ? [e.p, e.q] : [e.p], e.text);
-      ev.kind = e.kind === "die" ? "starve" : e.kind === "worse" ? "worse" : "relief";
+      ev.kind = e.text === MT.despair ? "despair" : e.kind === "die" ? "starve" : e.kind === "worse" || e.kind === "sad" ? "worse" : "relief";
       if (e.used) ev.used.push(e.used);
       if (MAP) ev.z = e.p.z;
       if (e.kind === "die") kill(e.p, null, ph, ev, dead);
@@ -586,7 +617,12 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
           if (cfg.rel) for (const [x, y] of pairs(act)) {
             if (!x.alive || !y.alive) continue;
             const was = before.get(x.id + "-" + y.id), now = status(x, y);
-            if (was !== now) ev.rel.push([x.id, y.id, now || (was === "couple" ? "split" : "neutral")]);
+            if (was !== now) {
+              const kind = now || (was === "couple" ? "split" : "neutral");
+              ev.rel.push([x.id, y.id, kind]);
+              const d = { couple: 20, friend: 8, enemy: -5, split: -20 }[kind] || 0;
+              moodBy(x, d); moodBy(y, d);
+            }
           }
         }
         steps.push({ type: "ev", ev, left: alive().length, s: snap() });

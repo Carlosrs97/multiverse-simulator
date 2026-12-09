@@ -36,15 +36,30 @@ export function genMap(n) {
   const w = n > 30 ? 7 : 6, h = 5;
   const ids = Object.keys(BIOMES), tot = ids.reduce((s, k) => s + BIO_W[k], 0);
   const roll = () => { let r = Math.random() * tot; for (const k of ids) { r -= BIO_W[k]; if (r <= 0) return k; } return "forest"; };
-  const seeds = Array.from({ length: 10 }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? "lake" : roll() }));
-  const zones = [], used = {};
+  const seeds = Array.from({ length: 11 }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? "lake" : roll() }));
+  const cells = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const s = seeds.map((s) => [s, Math.hypot(s.x - x - 0.5, s.y - y - 0.5) + Math.random() * 0.5]).sort((a, b) => a[1] - b[1])[0][0];
-    const list = NAMES[s.b], k = (used[s.b] = (used[s.b] || 0) + 1) - 1;
-    const [es, en] = list[k % list.length], suf = k >= list.length ? ` ${Math.floor(k / list.length) + 1}` : "";
-    zones.push({ x, y, bio: s.b, name: L(es + suf, en + suf) });
+    cells.push({ x, y, bio: s.b });
   }
-  const adj = zones.map((z) => zones.map((o, i) => [o, i]).filter(([o]) => Math.abs(o.x - z.x) + Math.abs(o.y - z.y) === 1).map(([, i]) => i));
+  const adj = cells.map((z) => cells.map((o, i) => [o, i]).filter(([o]) => Math.abs(o.x - z.x) + Math.abs(o.y - z.y) === 1).map(([, i]) => i));
+  // Poca agua: como mucho unas pocas casillas de lago y de pantano. Las sobrantes pasan a ser tierra.
+  const cap = { lake: Math.max(2, Math.round(cells.length * 0.12)), swamp: Math.max(1, Math.round(cells.length * 0.08)) };
+  for (const b of ["lake", "swamp"]) {
+    let list = cells.map((c, i) => i).filter((i) => cells[i].bio === b);
+    while (list.length > cap[b]) {
+      // Se quita primero la casilla más "suelta" (con menos vecinas del mismo tipo).
+      list.sort((p, q) => adj[p].filter((i) => cells[i].bio === b).length - adj[q].filter((i) => cells[i].bio === b).length);
+      const i = list.shift(), land = adj[i].map((j) => cells[j].bio).filter((x) => x !== "lake" && x !== "swamp");
+      cells[i].bio = land.length ? land[Math.floor(Math.random() * land.length)] : "meadow";
+    }
+  }
+  const used = {};
+  const zones = cells.map((c) => {
+    const list = NAMES[c.bio], k = (used[c.bio] = (used[c.bio] || 0) + 1) - 1;
+    const [es, en] = list[k % list.length], suf = k >= list.length ? ` ${Math.floor(k / list.length) + 1}` : "";
+    return { ...c, name: L(es + suf, en + suf) };
+  });
   return { w, h, zones, adj };
 }
 

@@ -64,6 +64,12 @@ const traitChips = (ids, cls = "") => ids.map((t) => TRAITS[t] ? `<span class="t
 
 // Estado físico: un chip con el estado general y otros pequeños con la causa.
 const HEALTH = [[1, "ok", "#5fd38a"], [2, "hurt", "#ffd23f"], [3.5, "bad", "#ff9f43"], [99, "crit", "#ff4b3a"]];
+const MOOD = [[15, "despair", "#ff4b3a"], [35, "low", "#ff9f43"], [55, "down", "#ffd23f"], [80, null, null], [101, "high", "#5fd38a"]];
+function moodHTML(p, m) {
+  if (m == null || !game.cfg.mood) return "";
+  const [, key, col] = MOOD.find(([max]) => m < max);
+  return key ? `<span class="mood-chip" style="--hc:${col}" title="${esc(tx("moodLbl"))}: ${m}/100">${fillText(tx("mood")[key], { A: p }, () => "")}</span>` : "";
+}
 function healthHTML(p, t) {
   const [, , , , , , wounds, hunger, thirst, c] = t;
   const [, key, col] = HEALTH.find(([max]) => c < max);
@@ -73,7 +79,7 @@ function healthHTML(p, t) {
   if (hunger >= 2) bits.push(`<span class="hb" style="--hc:#7ed46b" title="${esc(plain(lab("hunger")))}">${icon("food")}${hunger}</span>`);
   if (thirst >= 2) bits.push(`<span class="hb" style="--hc:#4fb0ff" title="${esc(plain(lab("thirst")))}">${icon("water")}${thirst}</span>`);
   if (key === "ok" && !bits.length) return "";
-  return `<span class="hs-chip" style="--hc:${col}">${lab(key)}</span>${bits.join("")}`;
+  return (key === "ok" ? "" : `<span class="hs-chip" style="--hc:${col}">${lab(key)}</span>`) + bits.join("");
 }
 
 /* ================= PORTADA ================= */
@@ -156,6 +162,8 @@ function renderCfg() {
   const opt = (sel) => names.map((n) => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
   const links = S.cfg.links.filter((l) => names.includes(l.a) && names.includes(l.b));
   $("cfgBody").innerHTML = `
+    <div class="cfgrow"><div><b>${esc(tx("cfgMood"))}</b><small>${esc(tx("cfgMoodHint"))}</small></div>${seg("mood", [[true, c.on], [false, c.off]])}</div>
+    <div class="cfgrow${S.cfg.mood ? "" : " off"}"><div><b>${esc(tx("cfgDespair"))}</b><small>${esc(tx("cfgDespairHint"))}</small></div>${seg("despair", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgSurv"))}</b><small>${esc(tx("cfgSurvHint"))}</small></div>${seg("survival", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgTraits"))}</b><small>${esc(tx("cfgTraitsHint"))}</small></div>${seg("traits", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgRel"))}</b><small>${esc(tx("cfgRelHint"))}</small></div>${seg("rel", [[true, c.on], [false, c.off]])}</div>
@@ -294,6 +302,7 @@ function evHTML(st, fresh) {
     ...(ev.stat || []).map(([g, k, d]) => `<span class="tag stat" style="color:${STAT_STYLE[k][0]}">${icon(STAT_STYLE[k][1])}<span>${esc(gName(g))} ${d > 0 ? "+" : ""}${d} ${esc(tx("stats")[k].toLowerCase())}</span></span>`),
     ev.base ? `<span class="tag" style="color:${ev.base[0] === "up" ? "#5fd38a" : "#ff4b3a"}">${icon("base")}<span>${esc(tx(ev.base[0] === "up" ? "baseUp" : "baseDown"))}</span></span>` : "",
     ev.trait ? `<span class="tag" style="color:${TRAITS[ev.trait[1]].c}">${icon("star")}<span>${esc(TRAITS[ev.trait[1]].n[S.lang])}: ${esc(P(ev.trait[0]).name)}</span></span>` : "",
+    ...(ev.mood || []).map(([id, d]) => `<span class="tag" style="color:${d > 0 ? "#5fd38a" : "#c78bff"}">${icon(d > 0 ? "heart" : "heartbreak")}<span>${esc(P(id).name)} · ${esc(tx("moodLbl").toLowerCase())} ${d > 0 ? "+" : ""}${d}</span></span>`),
     ...[...new Map((ev.lv || []).map(([id, lv]) => [id, lv]))].map(([id, lv]) => `<span class="tag lvup" style="color:#ffd23f">${icon("star")}<span>${esc(P(id).name)} · ${esc(tx("lvTag", lv))}</span></span>`)
   ].join("");
   return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
@@ -355,6 +364,10 @@ function briefHTML(st) {
     const bs = s.m.b.filter((b) => b[3]).length;
     if (bs) out.push(tx("briefBases", bs));
   }
+  if (game.cfg.mood) {
+    const sad = alive.filter((p) => s.p[p.id][10] < 30).sort((a, b) => s.p[a.id][10] - s.p[b.id][10]);
+    if (sad.length) out.push(tx("briefSad", list(sad.slice(0, 2))));
+  }
   const crit = alive.filter((p) => s.p[p.id][9] >= 3.5);
   if (crit.length) out.push(tx("briefCrit", list(crit.slice(0, 3))));
   const wd = alive.filter((p) => s.p[p.id][6] && s.p[p.id][9] < 3.5);
@@ -401,7 +414,8 @@ function playSound(st) {
   if (ev.k.length) { if (ev.kind === "betray") sfx.betray(); return sfx.hit(); }
   if (rels.includes("couple")) return sfx.love();
   if (ev.kind === "heartbreak" || rels.includes("split")) return sfx.heartbreak();
-  if (ev.kind === "mourn" || ev.kind === "worse") return sfx.mourn();
+  if (ev.kind === "mourn" || ev.kind === "worse" || ev.kind === "despair") return sfx.mourn();
+  if (ev.kind === "lift") return sfx.ally();
   if (ev.kind === "relief") return sfx.item();
   if (rels.includes("enemy")) return sfx.betray();
   if (ev.al != null || rels.includes("friend")) return sfx.ally();
@@ -443,7 +457,7 @@ function skipPhase() {
 const BIO_ART = {
   forest: '<path d="M0-11 L8 3 H-8Z" fill="#1f5230"/><path d="M0-6 L9 8 H-9Z" fill="#245f37"/><rect x="-1.5" y="8" width="3" height="4" fill="#4b3622"/>',
   meadow: '<path d="M-6 6 Q-5 -2 -3 6 M0 6 Q1 -4 2 6 M5 6 Q6 0 7 6" stroke="#9cc25a" stroke-width="1.6" fill="none"/><circle cx="-2" cy="-1" r="1.6" fill="#ffe27a"/>',
-  lake: '<path d="M-9 0 Q-6 -3 -3 0 T3 0 T9 0 M-7 6 Q-4 3 -1 6 T5 6" stroke="#7fc0f0" stroke-width="1.6" fill="none"/>',
+  lake: '<path d="M-6 0 Q-3 -2 0 0 T6 0" stroke="#9fd0f5" stroke-width="1.4" fill="none"/>',
   swamp: '<ellipse cx="0" cy="6" rx="9" ry="3" fill="#2d4437"/><path d="M-4 6 V-6 M0 6 V-9 M4 6 V-4" stroke="#7d8f5a" stroke-width="1.6"/><ellipse cx="0" cy="-10" rx="1.6" ry="3" fill="#8b6a3e"/>',
   mountain: '<path d="M-11 9 L-2 -9 L7 9Z" fill="#55525c"/><path d="M-5.5 -2 L-2 -9 L1.5 -2 L-1 -4Z" fill="#e8eef5"/><path d="M1 9 L7 -2 L13 9Z" fill="#4a4751"/>',
   ruins: '<rect x="-8" y="-6" width="4" height="15" fill="#9a7b62"/><rect x="2" y="0" width="4" height="9" fill="#9a7b62"/><path d="M-9 -7 H-3 M1 -1 H7" stroke="#b89a7f" stroke-width="2"/>',
@@ -456,9 +470,15 @@ function buildMap() {
   if (!game.map) { box.hidden = true; box.innerHTML = ""; return; }
   const M2 = game.map, W = M2.w * 100, H = M2.h * 100, bio = GM().biomes;
   const zones = M2.zones.map((z, i) => {
-    const art = [0, 1, 2].map((k) => { const x = z.x * 100 + 22 + seeded(i * 3 + k) * 56, y = z.y * 100 + 40 + seeded(i * 7 + k) * 44; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
-    const shade = (seeded(i * 13) - 0.5) * 0.18;
-    return `<g class="zone" data-z="${i}"><rect x="${z.x * 100}" y="${z.y * 100}" width="100" height="100" fill="${bio[z.bio].c}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text><title></title></g>`;
+    const shade = (seeded(i * 13) - 0.5) * 0.18, X0 = z.x * 100, Y0 = z.y * 100;
+    // El lago se dibuja como una laguna con orilla: la gente queda en la orilla, no en mitad del agua.
+    const pond = z.bio === "lake" || z.bio === "swamp";
+    const art = pond
+      ? `<ellipse cx="${X0 + 50}" cy="${Y0 + 36}" rx="${38 + seeded(i) * 6}" ry="${20 + seeded(i * 5) * 5}" fill="${z.bio === "lake" ? "#2c6fa6" : "#3f5a4a"}" stroke="${z.bio === "lake" ? "#d8c28a" : "#2a3a30"}" stroke-width="3"/>` +
+        [0, 1].map((k) => `<g transform="translate(${X0 + 34 + k * 30} ${Y0 + 32 + k * 8})" opacity=".8">${BIO_ART[z.bio]}</g>`).join("")
+      : [0, 1, 2].map((k) => { const x = X0 + 18 + seeded(i * 3 + k) * 64, y = Y0 + 28 + seeded(i * 7 + k) * 26; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
+    const ground = z.bio === "lake" ? "#5f7f3a" : z.bio === "swamp" ? "#4c5f3c" : bio[z.bio].c;
+    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${ground}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text><title></title></g>`;
   }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text><title>${esc(p.name)}</title></g>`).join("");
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tx("mapLbl"))}">
@@ -483,8 +503,8 @@ function updateMap() {
     const g = $("pd" + p.id), alive = s.p[p.id][0];
     if (!alive) { g.style.opacity = 0; return; }
     const z = game.map.zones[m.z[p.id]], list = byZone[m.z[p.id]], i = list.indexOf(p);
-    const col = i % 4, row = Math.floor(i / 4) % 4;
-    g.style.transform = `translate(${z.x * 100 + 20 + col * 20}px, ${z.y * 100 + 38 + row * 19}px)`;
+    const col = i % 4, row = Math.floor(i / 4) % 3;
+    g.style.transform = `translate(${z.x * 100 + 20 + col * 20}px, ${z.y * 100 + 60 + row * 15}px)`;
     g.style.opacity = 1;
     const al = s.p[p.id][2];
     g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
@@ -492,12 +512,12 @@ function updateMap() {
   // Tumbas: dónde cayó cada uno.
   $("mapGraves").innerHTML = Object.entries(graves).map(([z, ps]) => {
     const Z = game.map.zones[z];
-    return ps.slice(0, 8).map((p, k) => `<g class="grave" transform="translate(${Z.x * 100 + 10 + (k % 8) * 11} ${Z.y * 100 + 92})"><path d="M-3.5 0V-6a3.5 3.5 0 0 1 7 0V0Z" fill="#c9ced8" stroke="#0b0d12" stroke-width="1"/><title>${esc(tx("graveOf", p.name))}</title></g>`).join("");
+    return ps.slice(0, 8).map((p, k) => `<g class="grave" transform="translate(${Z.x * 100 + 92 - (k % 8) * 10} ${Z.y * 100 + 26})"><path d="M-3.5 0V-6a3.5 3.5 0 0 1 7 0V0Z" fill="#c9ced8" stroke="#0b0d12" stroke-width="1"/><title>${esc(tx("graveOf", p.name))}</title></g>`).join("");
   }).join("");
   const perZone = {};
   $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner]) => {
     const Z = game.map.zones[z], k = (perZone[z] = (perZone[z] || 0) + 1) - 1;
-    const x = Z.x * 100 + 82 - k * 18, y = Z.y * 100 + 80;
+    const x = Z.x * 100 + 14 + k * 20, y = Z.y * 100 + 36;
     const names = members.map((i) => P(i).name).join(", ");
     return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="M-10 2 L0 -9 L10 2 V10 H-10 Z" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(tx(alive ? "baseOf" : "baseRuin", names))}</title></g>`;
   }).join("");
@@ -527,7 +547,7 @@ function relRow([a, b, type, v]) {
 // Ficha de una alianza: cada integrante con su nombre, grupo, nivel y estado.
 function memberRow(p, s) {
   const t = s.p[p.id];
-  return `<li>${av(p, { dead: !t[0] })}<span class="mi"><span class="nm">${esc(p.name)}</span><small>${esc(gName(p.g))} · ${esc(tx("lvShort", t[5]))}${t[1] ? ` · ${esc(tx("killsN", t[1]))}` : ""}</small></span><span class="mh">${t[0] ? healthHTML(p, t) : ""}</span></li>`;
+  return `<li>${av(p, { dead: !t[0] })}<span class="mi"><span class="nm">${esc(p.name)}</span><small>${esc(gName(p.g))} · ${esc(tx("lvShort", t[5]))}${t[1] ? ` · ${esc(tx("killsN", t[1]))}` : ""}</small></span><span class="mh">${t[0] ? moodHTML(p, t[10]) + healthHTML(p, t) : ""}</span></li>`;
 }
 function allianceCard(title, col, ps, s, extra = "") {
   return `<details class="alcard" style="--al:${col}"><summary><div class="avs">${ps.map((p) => av(p)).join("")}</div><span class="at"><b>${esc(title)}</b><small>${esc(tx("membersN", ps.length))}${extra}</small></span></summary><ul>${ps.map((p) => memberRow(p, s)).join("")}</ul></details>`;
@@ -566,7 +586,7 @@ function renderSide(fresh) {
     const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
     return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
-      const health = alive ? healthHTML(p, s.p[p.id]) : "";
+      const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : "";
       const old = prevS.p[p.id][3];
       const items = m.items && alive ? `<div class="inv">${inv.map((it) => `<i class="${old.includes(it) ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
