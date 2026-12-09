@@ -94,7 +94,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const relPool = REL.filter((t) => cfg.romance !== "off" || !t.love);
 
   // ---- estado de ánimo (0 = desesperación, 100 = euforia) ----
-  const MOOD_MEM = { humiliated: -12, betrayed: -25, robbed: -8, attacked: -6, saved: 12, love: 15, rejected: -15, breakup: -22, jealous: -12, sacrificed: -10, avenged: 15, mourned: 6 };
+  const MOOD_MEM = { cheated: -28, crush: 4, affair: 10, humiliated: -12, betrayed: -25, robbed: -8, attacked: -6, saved: 12, love: 15, rejected: -15, breakup: -22, jealous: -12, sacrificed: -10, avenged: 15, mourned: 6 };
   function moodBy(p, d) {
     if (!cfg.mood || !d || !p.alive) return;
     if (d < 0 && (p.traits.includes("kind") || p.traits.includes("romantic"))) d *= 1.2;
@@ -443,18 +443,21 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       }
     }
     // Las muertes siempre se cuentan; del resto, solo unos pocos para no saturar.
-    evs.sort((a, b) => b.pri - a.pri);
-    let shown = 0;
+    // Se eligen los más importantes, pero se cuentan en el orden en que pasaron
+    // (primero la herida empeora, después se desangra), y nunca después de morir.
+    const keep = new Set(evs.filter((e) => e.kind === "die"));
+    evs.filter((e) => e.kind !== "die").sort((a, b) => b.pri - a.pri).slice(0, 4).forEach((e) => keep.add(e));
     for (const e of evs) {
-      if (e.kind !== "die" && shown >= 4) continue;
-      if (e.kind === "die" && (over() || !e.p.alive || alive().length <= 1)) continue;
+      if (!keep.has(e)) continue;
+      if (!e.p.alive || (e.q && !e.q.alive)) continue;
+      if (e.kind === "die" && (over() || alive().length <= 1)) continue;
       const ev = cur = base(e.q ? [e.p, e.q] : [e.p], e.text);
       ev.kind = e.text === MT.despair ? "despair" : e.kind === "die" ? "starve" : e.kind === "worse" || e.kind === "sad" ? "worse" : "relief";
       if (e.used) ev.used.push(e.used);
       if (MAP) ev.z = e.p.z;
       if (e.kind === "die") kill(e.p, null, ph, ev, dead);
       steps.push({ type: "ev", ev, left: alive().length, s: snap() });
-      cur = null; shown++;
+      cur = null;
     }
   }
 
@@ -508,6 +511,140 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     cur = null;
   }
 
+  // ---- final épico ----
+  // Con dos bandos y poca gente, la partida se decide en un duelo o batalla final por golpes.
+  const FIN = extra.finale || null;
+  let finaleDone = false;
+  const ev1 = (ids, text, kind, z) => { const ev = cur = base(ids, text); ev.kind = kind; if (MAP) ev.z = z != null ? z : ids[0].z; return ev; };
+  // Fuera del mapa no hay tormenta: esos textos no se usan.
+  const pickF = (list) => pick(MAP ? list : list.filter((t) => !/tormenta/.test(t.es)).length ? list.filter((t) => !/tormenta/.test(t.es)) : list);
+  const push = (ev) => { steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; };
+  function gather(list) {
+    if (!MAP) return null;
+    const c = { x: storm.cx, y: storm.cy };
+    const z = list.map((p) => p.z).sort((a, b) => dist(zc(a), c) - dist(zc(b), c))[0];
+    const moved = list.some((p) => p.z !== z);
+    list.forEach((p) => { p.z = z; });
+    if (moved && list.length === 2) push(ev1(list, FIN.stormGather, "travel", z));
+    return z;
+  }
+  function introFor(a, b) {
+    const lost = [...a.mem].reverse().find((m) => m.t === "lost" && m.b === b.id);
+    if (lost) return [FIN.introRevenge, lost.x];
+    if (allied(a, b) || (cfg.rel && X.avg(a, b) >= 40)) return [FIN.introAllies, null];
+    if (cfg.rel && (X.memHas(a, "breakup", b) || X.memHas(b, "breakup", a))) return [FIN.introExes, null];
+    if (cfg.rel && X.avg(a, b) <= -40) return [FIN.introRivals, null];
+    return [FIN.intro, null];
+  }
+  // Duelo por golpes. Devuelve quién gana.
+  function duel(a, b, ph, dead, o = {}) {
+    if (!o.skipIntro) {
+      const [txt, x] = introFor(a, b);
+      const ev = ev1([a, b], pick(txt), "duel"); ev.x = x; push(ev);
+      if (allied(a, b)) { leave(a); leave(b); const e = ev1([a, b], FIN.breakPact, "duel"); e.broke = true; push(e); }
+    }
+    // A veces alguien que quiere de verdad al otro se rinde.
+    if (!o.noYield && cfg.rel && Math.random() < 0.12) {
+      const y = [a, b].find((p) => (has(p, "kind") || has(p, "loyal")) && R[p.id][(p === a ? b : a).id] >= 50);
+      if (y) { const w = y === a ? b : a; const ev = ev1([y, w], pickF(FIN.yield), "sacrifice"); kill(y, null, ph, ev, dead); X.mem(w, "sacrificed", { b: y }); push(ev); return w; }
+    }
+    let edge = 0; // >0 va ganando a
+    const seen = new Set(), fresh = (list) => { const l = list.filter((t) => !seen.has(t)); const t = pick(l.length ? l : list); seen.add(t); return t; };
+    const beats = 2 + ri(3);
+    for (let i = 0; i < beats; i++) {
+      const pa = Math.min(0.9, Math.max(0.1, winChance(a, b) + edge * 0.06));
+      let w = Math.random() < pa ? a : b, l = w === a ? b : a;
+      const behind = (w === a ? edge : -edge) <= -2;
+      let text, ev;
+      const tr = ["cunning", "strong", "lucky", "aggressive", "wise"].filter((t) => has(w, t));
+      const it = M.items ? Object.keys(FIN.item).filter((k) => w.inv.includes(k) && !seen.has(FIN.item[k])) : [];
+      if (has(l, "clumsy") && Math.random() < 0.25) text = FIN.trait.clumsy;
+      if (!text && behind) text = fresh(FIN.comeback);
+      if (!text && it.length && Math.random() < 0.5) {
+        const k = pick(it); text = FIN.item[k]; seen.add(text);
+        ev = ev1([w, l], text, "duel"); X.use(w, k);
+        if (!["explosives", "flare", "poison"].includes(k)) give(w, k); // las armas no se gastan
+        if (["explosives", "poison", "bow", "axe"].includes(k)) X.setWounds(l, 1);
+      }
+      const trs = tr.filter((t) => !seen.has(FIN.trait[t]));
+      if (!text && trs.length && Math.random() < 0.35) { text = FIN.trait[pick(trs)]; seen.add(text); }
+      if (!ev) {
+        const wound = !text && Math.random() < 0.35;
+        ev = ev1([w, l], text || fresh(wound ? FIN.beatWound : FIN.beat), "duel");
+        if (wound) X.setWounds(l, 1);
+      }
+      edge += w === a ? 1 : -1;
+      push(ev);
+    }
+    const pa = Math.min(0.92, Math.max(0.08, winChance(a, b) + edge * 0.08));
+    const w = Math.random() < pa ? a : b, l = w === a ? b : a;
+    const lost = [...w.mem].reverse().find((m) => m.t === "lost" && m.b === l.id);
+    let text = o.finalText;
+    if (!text) text = lost ? FIN.finalRevenge : Math.random() < 0.08 ? FIN.doubleKO : has(w, "kind") || (cfg.rel && R[w.id][l.id] >= 40) ? pick(FIN.finalMercy) : Math.random() < 0.2 ? pick(FIN.finalWords) : pick(FIN.final);
+    const ev = ev1([w, l], text, "finale"); if (lost) { ev.x = lost.x; lost.done = true; }
+    kill(l, w, ph, ev, dead); w.kills++;
+    push(ev);
+    return w;
+  }
+  function lovers(a, b, ph, dead) {
+    push(ev1([a, b], FIN.loversIntro, "love"));
+    const tr = (p) => has(p, "treacherous") ? 4 : has(p, "ambitious") ? 1.5 : has(p, "loyal") ? 0 : 0.5;
+    const sac = (p) => (has(p, "kind") ? 2 : 1) * (has(p, "loyal") ? 2 : 1) * (has(p, "romantic") ? 1.5 : 1) * (has(p, "cowardly") ? 0.3 : 1) * (1 + (60 - p.mood) / 60);
+    const rb = Math.random() * 10;
+    const betrayer = rb < tr(a) ? a : rb < tr(a) + tr(b) ? b : null;
+    if (betrayer) {
+      const v = betrayer === a ? b : a;
+      const ev = ev1([betrayer, v], pick(FIN.loversBetray), "betray");
+      kill(v, betrayer, ph, ev, dead); betrayer.kills++; push(ev); return;
+    }
+    if (Math.random() < 0.7) {
+      const s1 = Math.random() * (sac(a) + sac(b)) < sac(a) ? a : b, w = s1 === a ? b : a;
+      const ev = ev1([s1, w], pickF(FIN.loversSacrifice), "sacrifice");
+      kill(s1, null, ph, ev, dead); X.mem(w, "sacrificed", { b: s1 }); push(ev); return;
+    }
+    push(ev1([a, b], FIN.loversDuel, "heartbreak"));
+    a.partner = b.partner = null;
+    duel(a, b, ph, dead, { skipIntro: true, noYield: true, finalText: FIN.loversFinal });
+  }
+  function finale(ph, dead) {
+    if (!FIN || finaleDone || over()) return;
+    const al = alive();
+    const sides = [];
+    // Bandos: une a quien sea del mismo bando que cualquiera del grupo (aliados de aliados también).
+    for (const p of al) {
+      const hit = sides.filter((x) => x.some((q) => sameSide(q, p)));
+      const merged = [p, ...hit.flat()];
+      for (const h of hit) sides.splice(sides.indexOf(h), 1);
+      sides.push(merged);
+    }
+    const two = al.length === 2;
+    if (!(two || (TEAMS && sides.length === 2 && al.length <= 4))) return;
+    finaleDone = true;
+    const lov = two && al[0].partner === al[1].id;
+    steps.push({ type: "phase", t: lov ? FIN.titleLovers : two ? FIN.title : FIN.titleBattle, ph: "duel", left: al.length, s: snap() });
+    gather(al);
+    if (lov) { lovers(al[0], al[1], ph, dead); return true; }
+    if (two) { duel(al[0], al[1], ph, dead); return true; }
+    // Batalla por equipos: caen de uno en uno hasta que queda un duelo.
+    const [A, B] = sides;
+    const e0 = ev1([A[0], B[0]], FIN.battleIntro, "war"); push(e0);
+    while (!over()) {
+      const sa = A.filter((p) => p.alive), sb = B.filter((p) => p.alive);
+      if (!sa.length || !sb.length) break; // quedan casas aliadas entre sí: la partida sigue
+      if (sa.length === 1 && sb.length === 1) { duel(sa[0], sb[0], ph, dead, { noYield: true }); break; }
+      const a = pick(sa), b = pick(sb);
+      const w = Math.random() < winChance(a, b) ? a : b, l = w === a ? b : a;
+      const mates = (w === a ? sa : sb).filter((p) => p !== w), guard = (l === a ? sa : sb).filter((p) => p !== l);
+      let ev;
+      if (guard.length && Math.random() < 0.2) { const g = pick(guard); ev = ev1([w, l, g], FIN.battleSave, "finale"); kill(g, w, ph, ev, dead); }
+      else if (mates.length && Math.random() < 0.35) { ev = ev1([w, l, pick(mates)], FIN.battleTwo, "finale"); kill(l, w, ph, ev, dead); }
+      else { ev = ev1([w, l], pick(FIN.battleKill), "finale"); kill(l, w, ph, ev, dead); }
+      w.kills++;
+      push(ev);
+    }
+    return true;
+  }
+
   let r = 0, firstPhase = true;
   const pending = [];
   while (!over() && r < 60) {
@@ -517,11 +654,13 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
       forceRupture();
       const dead = [];
-      if (!firstPhase) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); }
+      if (!firstPhase) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead); }
       firstPhase = false;
       const lethal = Math.min(0.92, (ph.l + (r - 1) * M.ramp) * lethalMul);
       let pool = shuffle(alive());
       while (pool.length && !over()) {
+        // En cuanto quedan dos bandos y poca gente, empieza el final (salvo en la primera fase).
+        if (!firstPhase && finale(ph, dead)) break;
         const a = pool[0], nAlive = alive().length;
         // En el mapa solo pueden interactuar quienes comparten zona.
         const near = MAP ? pool.filter((p) => p.z === a.z) : pool;

@@ -33,10 +33,11 @@ const BIO_W = { forest: 3, meadow: 2, mountain: 2, lake: 1.2, swamp: 1, ruins: 1
 
 // Mapa por regiones: semillas de bioma y cada casilla toma la más cercana.
 export function genMap(n) {
-  const w = n > 30 ? 7 : 6, h = 5;
+  // El tamaño crece con la gente: unos dos o tres jugadores por casilla al empezar.
+  const [w, h] = n <= 6 ? [3, 3] : n <= 10 ? [4, 3] : n <= 16 ? [4, 4] : n <= 24 ? [5, 4] : n <= 36 ? [6, 5] : n <= 52 ? [7, 5] : n <= 72 ? [8, 6] : [9, 7];
   const ids = Object.keys(BIOMES), tot = ids.reduce((s, k) => s + BIO_W[k], 0);
   const roll = () => { let r = Math.random() * tot; for (const k of ids) { r -= BIO_W[k]; if (r <= 0) return k; } return "forest"; };
-  const seeds = Array.from({ length: 11 }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? "lake" : roll() }));
+  const seeds = Array.from({ length: Math.max(4, Math.round((w * h) / 2.7)) }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? "lake" : roll() }));
   const cells = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const s = seeds.map((s) => [s, Math.hypot(s.x - x - 0.5, s.y - y - 0.5) + Math.random() * 0.5]).sort((a, b) => a[1] - b[1])[0][0];
@@ -44,7 +45,7 @@ export function genMap(n) {
   }
   const adj = cells.map((z) => cells.map((o, i) => [o, i]).filter(([o]) => Math.abs(o.x - z.x) + Math.abs(o.y - z.y) === 1).map(([, i]) => i));
   // Poca agua: como mucho unas pocas casillas de lago y de pantano. Las sobrantes pasan a ser tierra.
-  const cap = { lake: Math.max(2, Math.round(cells.length * 0.12)), swamp: Math.max(1, Math.round(cells.length * 0.08)) };
+  const cap = { lake: Math.max(1, Math.round(cells.length * 0.12)), swamp: Math.max(1, Math.round(cells.length * 0.08)) };
   for (const b of ["lake", "swamp"]) {
     let list = cells.map((c, i) => i).filter((i) => cells[i].bio === b);
     while (list.length > cap[b]) {
@@ -193,7 +194,20 @@ const OWN = [
   T("dn",1,"{A} levanta una base en {Z} en un momento gracias a su hacha.","{A} sets up a base in {Z} in no time thanks to {A:their} axe.",
     {kind:"base",need:"axe",req:(X,a)=>X.map&&!X.hasBase(a),fx:(X,a)=>X.buildBase([a])}),
   T("d",1,"{A} saquea una base abandonada en {Z}.","{A} loots an abandoned base in {Z}.",
-    {get:"pack",w:2,req:(X,a)=>X.orphanBase(a),fx:(X,a)=>X.razeOrphan(a)})
+    {get:"pack",w:2,req:(X,a)=>X.orphanBase(a),fx:(X,a)=>X.razeOrphan(a)}),
+  // ---- poco probables y más muertes en el mapa ----
+  T("d",1,"{A} encuentra en {Z} una cabaña abandonada con la nevera llena.","{A} finds an abandoned cabin in {Z} with a full fridge.",{bio:["forest","meadow"],w:0.3,get:["food","water"],eat:[0],drink:[0]}),
+  T("d",1,"{A} pesca un pez enorme en {Z}. Hoy se cena bien.","{A} catches a huge fish in {Z}. Dinner is good tonight.",{bio:["lake"],w:0.6,eat:[0]}),
+  T("d",1,"Algo enorme se mueve bajo el agua de {Z} y arrastra a {A}.","Something huge moves under the water of {Z} and drags {A} down.",{bio:["lake","swamp"],k:[0],w:0.5}),
+  T("d",1,"{A} encuentra un espejismo en {Z}… que resulta ser un oasis de verdad.","{A} spots a mirage in {Z}… which turns out to be a real oasis.",{bio:["desert"],w:0.3,drink:[0]}),
+  T("d",1,"{A} persigue un espejismo por {Z} hasta caer rendid{A:o}.","{A} chases a mirage across {Z} until collapsing.",{bio:["desert"],k:[0],w:0.6}),
+  T("d",2,"{A} provoca un alud en {Z} justo encima de {B}.","{A} triggers an avalanche in {Z} right on top of {B}.",{bio:["mountain"],k:[1],by:[0]}),
+  T("d",2,"{A} y {B} pelean al borde de un precipicio en {Z}. Cae {B}.","{A} and {B} fight on a cliff edge in {Z}. {B} falls.",{bio:["mountain"],k:[1],by:[0]}),
+  T("dn",2,"{A} encierra a {B} en una galería de {Z} y tapa la salida.","{A} traps {B} in a tunnel of {Z} and seals the exit.",{bio:["caves"],k:[1],by:[0]}),
+  T("d",2,"{A} usa los muros de {Z} como cobertura y abate a {B}.","{A} uses the walls of {Z} as cover and shoots {B}.",{bio:["ruins"],k:[1],by:[0],need:"bow"}),
+  T("d",1,"En {Z}, {A} encuentra un diario de otra partida. Aprende mucho.","In {Z}, {A} finds a diary from another game. {A:they} learns a lot.",{bio:["ruins"],w:0.3,xp:[0],fx:(X,a)=>X.lv(a,1)}),
+  T("n",2,"Las luciérnagas de {Z} delatan a {B}, y {A} no falla.","The fireflies of {Z} give {B} away, and {A} doesn't miss.",{bio:["meadow","swamp"],k:[1],by:[0]}),
+  T("d",1,"Un enjambre de avispas de {Z} persigue a {A} hasta el agotamiento.","A swarm of wasps in {Z} chases {A} to exhaustion.",{bio:["forest","meadow"],k:[0],w:0.6})
 ];
 
 // Eventos globales: no hay fases fijas, pero el mapa puede sorprender en cualquier momento.

@@ -206,7 +206,37 @@ const EVENTS = [
   T("f",1,"{A} se arriesga y consigue su mochila del banquete.","{A} takes the risk and grabs {A:their} bag from the feast.",{get:["medkit","food"],eat:[0]}),
   T("f",1,"{A} decide que el banquete es una trampa y no va.","{A} decides the feast is a trap and stays away."),
   T("f",2,"{A} espera junto al banquete y acaba con {B} cuando llega.","{A} waits by the feast and takes out {B} on arrival.",{k:[1],by:[0]}),
-  T("f",2,"{A} y {B} se matan entre sí por la misma mochila.","{A} and {B} kill each other over the same bag.",{k:[0,1]})
+  T("f",2,"{A} y {B} se matan entre sí por la misma mochila.","{A} and {B} kill each other over the same bag.",{k:[0,1]}),
+  // ---- poco probables, pero pueden pasar ----
+  T("d",1,"Un rayo cae a dos metros de {A}. Sale iles{A:o}, pero sin cejas.","Lightning strikes two meters from {A}. {A} walks away unhurt, minus the eyebrows.",{w:0.25}),
+  T("d",1,"Un rayo cae justo encima de {A}.","Lightning strikes {A} directly.",{k:[0],w:0.2}),
+  T("d",1,"{A} encuentra un huevo enorme y decide no averiguar de qué es.","{A} finds a huge egg and decides not to find out what laid it.",{w:0.25}),
+  T("d",1,"{A} encuentra un huevo enorme. Su madre lo encuentra a {A:them}.","{A} finds a huge egg. Its mother finds {A}.",{k:[0],w:0.2}),
+  T("n",1,"{A} habla en sueños y revela su escondite a medio bosque.","{A} talks in {A:their} sleep and gives away {A:their} hiding spot to half the forest.",{w:0.3}),
+  T("d",1,"Los patrocinadores se aburren y le envían a {A} un sombrero ridículo.","The sponsors get bored and send {A} a ridiculous hat.",{w:0.25}),
+  T("d",2,"{A} y {B} se encuentran a punto de matarse… y descubren que les da pereza. Cada uno a lo suyo.","{A} and {B} are about to kill each other… and realize they can't be bothered. Each goes their own way.",{w:0.3}),
+  T("d",1,"{A} se come una baya desconocida y pasa el día viendo colores. Sobrevive de milagro.","{A} eats an unknown berry and spends the day seeing colors. Survives by a miracle.",{w:0.3,fx:(X,a)=>X.lv(a,-1)}),
+  T("d",1,"{A} encuentra un mapa de la arena escondido en un tronco.","{A} finds a map of the arena hidden in a log.",{w:0.25,xp:[0],get:"binoculars"}),
+  T("n",2,"{A} se despierta con {B} durmiendo a su lado. Ninguno sabe cómo ha pasado.","{A} wakes up with {B} sleeping beside {A:them}. Neither knows how it happened.",{w:0.25}),
+  T("d",1,"{A} intenta domar a un animal salvaje. Lo consigue.","{A} tries to tame a wild animal. It works.",{w:0.2,xp:[0],fx:(X,a)=>X.lv(a,2)}),
+  T("d",1,"{A} intenta domar a un animal salvaje. No lo consigue.","{A} tries to tame a wild animal. It doesn't work.",{w:0.3,k:[0]}),
+  T("e",1,"Los vigilantes abren una trampilla bajo los pies de {A}.","The Gamemakers open a trapdoor under {A}'s feet.",{k:[0]}),
+  T("e",1,"Los vigilantes le dan a {A} una segunda vida: se salva de la avalancha en el último segundo.","The Gamemakers give {A} a second chance: {A:they} escapes the avalanche at the last second.",{w:0.3}),
+  T("e",2,"El suelo se abre entre {A} y {B}; {A} salta y {B} no llega.","The ground splits between {A} and {B}; {A} jumps and {B} doesn't make it.",{k:[1]}),
+  // ---- más muertes ----
+  T("d",2,"{A} tiende una trampa con lianas y {B} cae de lleno.","{A} sets a vine trap and {B} walks straight into it.",{k:[1],by:[0]}),
+  T("d",2,"{A} lanza su lanza desde lejos y alcanza a {B}.","{A} throws {A:their} spear from afar and hits {B}.",{k:[1],by:[0],need:"spear"}),
+  T("d",2,"{A} envenena el agua de {B}.","{A} poisons {B}'s water.",{k:[1],by:[0],need:"poison",use:true}),
+  T("d",2,"{A} empuja a {B} a un río helado.","{A} pushes {B} into an icy river.",{k:[1],by:[0]}),
+  T("d",3,"{A} y {B} tienden una emboscada a {C}.","{A} and {B} ambush {C}.",{k:[2],by:[0,1]}),
+  T("d",1,"{A} pisa una mina antigua que nadie había visto.","{A} steps on an old mine no one had noticed.",{k:[0]}),
+  T("d",1,"{A} se cae de un árbol mientras dormía.","{A} falls out of a tree in {A:their} sleep.",{k:[0]}),
+  T("n",2,"{A} degolla a {B} mientras duerme.","{A} slits {B}'s throat in {B:their} sleep.",{k:[1],by:[0],need:"knife"}),
+  T("n",2,"{A} sigue el humo de la hoguera de {B} y acaba con {B:them}.","{A} follows the smoke from {B}'s fire and finishes {B:them}.",{k:[1],by:[0]}),
+  T("n",1,"{A} no despierta de la hipotermia.","{A} doesn't wake up from hypothermia.",{k:[0],req:(X,a)=>!X.item(a,"sleepingbag")}),
+  T("n",3,"{A} lanza un explosivo al campamento de {B} y {C}.","{A} throws an explosive into {B} and {C}'s camp.",{k:[1,2],by:[0],need:"explosives",use:true,side:[[1,2]]}),
+  T("b",2,"{A} y {B} llegan a la vez a la misma mochila. Solo {A} se levanta.","{A} and {B} reach the same backpack at once. Only {A} gets up.",{k:[1],by:[0],get:"pack"}),
+  T("b",1,"{A} sale corriendo antes de tiempo y la plataforma explota.","{A} steps off the platform too early and it explodes.",{k:[0],w:0.4})
 ];
 
 export const arena = {

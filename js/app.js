@@ -1,6 +1,6 @@
 // Interfaz: editor de participantes, ajustes y reproductor de la partida.
 import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
-import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./modes/index.js";
+import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted } from "./audio.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
@@ -297,6 +297,7 @@ function evHTML(st, fresh) {
     al != null ? `<span class="tag" style="color:${ALLY_COLORS[al % 8]}">${icon("link")}<span>${esc(tx("joins"))}</span></span>` : "",
     ev.broke ? `<span class="tag" style="color:var(--acc)">${icon("broken")}<span>${esc(tx("breaks"))}</span></span>` : "",
     ev.kind === "revenge" ? `<span class="tag" style="color:#ff4b3a">${icon("grudge")}<span>${esc(tx("revengeTag"))}</span></span>` : "",
+    ev.kind === "duel" || ev.kind === "finale" ? `<span class="tag duel-tag">${icon("sword")}<span>${esc(FINALE.tag[S.lang])}</span></span>` : "",
     ...ev.rel.filter((r) => r[2] !== "neutral").map(relTag),
     ...(ev.house || []).map(([st, a, b]) => { const [col, ic] = HOUSE_STYLE[st]; return `<span class="tag" style="color:${col}">${icon(ic)}<span>${esc(tx(game.houses ? "hsTag" : "hsTagT")[st])}: ${esc(gName(a))} · ${esc(gName(b))}</span></span>`; }),
     ...(ev.stat || []).map(([g, k, d]) => `<span class="tag stat" style="color:${STAT_STYLE[k][0]}">${icon(STAT_STYLE[k][1])}<span>${esc(gName(g))} ${d > 0 ? "+" : ""}${d} ${esc(tx("stats")[k].toLowerCase())}</span></span>`),
@@ -409,6 +410,7 @@ function playSound(st) {
   if (st.type === "recap") return st.ids.length ? null : sfx.tick();
   const ev = st.ev, rels = ev.rel.map((r) => r[2]);
   if (ev.kind === "revenge") { sfx.betray(); return sfx.hit(); }
+  if (ev.kind === "duel") return sfx.hit();
   if ((ev.house || []).some((h) => h[0] === "war")) return sfx.war();
   if ((ev.house || []).length) return sfx.ally();
   if (ev.k.length) { if (ev.kind === "betray") sfx.betray(); return sfx.hit(); }
@@ -481,7 +483,7 @@ function buildMap() {
     return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${ground}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text></g>`;
   }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}" data-pid="${p.id}" aria-label="${esc(p.name)}"><g class="pdi"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text></g></g>`).join("");
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tx("mapLbl"))}">
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="--rows:${game.map.h}" role="img" aria-label="${esc(tx("mapLbl"))}">
     <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
@@ -582,11 +584,12 @@ function updateMap() {
   }
   game.P.forEach((p) => {
     const g = $("pd" + p.id), alive = s.p[p.id][0];
-    if (!alive) { g.style.opacity = 0; return; }
+    g.classList.toggle("gone", !alive);
+    if (!alive) { g.classList.remove("act", "mate"); return; }
     const { x, y } = pos[p.id];
     g.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     g.classList.toggle("act", !!ev && ev.ids.includes(p.id));
-    g.style.opacity = 1;
+    g.style.opacity = "";
     const al = s.p[p.id][2];
     g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
   });
@@ -768,9 +771,11 @@ function renderSide(fresh) {
     }).join("") : `<p class="none">${esc(tx("relOff"))}</p>`) + `<h4>${esc(tx("alliances"))}</h4><div class="alls">${alliances}</div>`;
     return;
   }
-  const groups = [...new Set(game.P.map((p) => p.g))];
-  $("sideBody").innerHTML = groups.map((g) => {
-    const mem = game.P.filter((p) => p.g === g).sort((a, b) => s.p[b.id][0] - s.p[a.id][0]);
+  const hide = !!S.hideDead, nDead = game.P.filter((p) => !s.p[p.id][0]).length;
+  const groups = [...new Set(game.P.map((p) => p.g))].filter((g) => !hide || game.P.some((p) => p.g === g && s.p[p.id][0]));
+  const bar = `<div class="sidebar-tools"><button type="button" class="chip hide-dead${hide ? " on" : ""}" data-hidedead aria-pressed="${hide}">${icon(hide ? "x" : "users")}<span>${esc(tx(hide ? "showDead" : "hideDead", nDead))}</span></button></div>`;
+  $("sideBody").innerHTML = bar + groups.map((g) => {
+    const mem = game.P.filter((p) => p.g === g && (!hide || s.p[p.id][0])).sort((a, b) => s.p[b.id][0] - s.p[a.id][0]);
     const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
     return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
@@ -796,7 +801,7 @@ function toggleAuto() { if (timer) return stopAuto(); advance(); timer = setInte
 function startGame(cast) {
   stopAuto();
   houses = S.houses.slice(); openMem = null;
-  game = simulate(M(), cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT });
+  game = simulate(M(), cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE });
   idx = -1; $("toast").textContent = "";
   buildMap();
   $("setup").hidden = $("startbar").hidden = true;
@@ -973,6 +978,7 @@ $("rosterBtn").addEventListener("click", () => $("side").classList.toggle("open"
 $("sideClose").addEventListener("click", () => $("side").classList.remove("open"));
 $("side").addEventListener("click", (e) => {
   const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; renderSide(false); }
+  if (e.target.closest("[data-hidedead]")) { S.hideDead = !S.hideDead; save(); renderSide(false); return; }
   const m = e.target.closest("[data-mem]"); if (m) { const id = +m.dataset.mem; openMem = openMem === id ? null : id; renderSide(false); }
 });
 $("copy").addEventListener("click", async () => {
@@ -989,4 +995,4 @@ document.addEventListener("keydown", (e) => {
 
 document.body.dataset.mode = S.mode;
 applyLang();
-window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT };
+window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE };

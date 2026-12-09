@@ -6,3 +6,4 @@ import { mapa } from "./mapa.js";
 
 export const MODES = { arena, casas, mapa };
 export { REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./relations.js";
+export { FINALE } from "./finale.js";

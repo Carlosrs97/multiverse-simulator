@@ -29,6 +29,9 @@ En todos los universos / In every universe:
 - Editor visual: tarjetas con nombre y foto, tamaño de grupo configurable, nombres de casa editables, pegar una lista.
 - Reproducción evento a evento (botón, barra espaciadora, flecha → o tocar la historia), modo automático, saltar fase, ir al final.
 - Panel lateral con dos pestañas: participantes (nivel, inventario, pareja, bajas y recuerdos al tocarlos) y relaciones (parejas, amistades, rencores, guerras y alianzas entre casas).
+- **Finales épicos**: cuando quedan dos bandos y poca gente, la partida se decide en un duelo final por golpes (con presentación según su historia, uso de objetos, remontadas y golpe final) o en una batalla final por equipos. Si los dos últimos son pareja: sacrificio, traición o duelo entre lágrimas.
+- **Triángulos amorosos**: enamoramientos secretos, romances a escondidas, infidelidades descubiertas, elegir entre dos, celos que acaban en muerte. Y eventos poco probables que de vez en cuando lo cambian todo.
+- **Mapa a medida**: de 3×3 casillas para pocas personas a 9×7 para partidas enormes.
 - **Gráficas** (pestaña del panel): favoritos para ganar con su probabilidad y por qué (nivel, armas, objetos, salud, ánimo, aliados, bajas, rasgos, casa, zona), cómo han cambiado las probabilidades a lo largo de la partida, supervivientes por fase y quién lleva más bajas.
 - **Mapa interactivo**: al pasar el ratón (o tocar) un jugador aparece al instante su ficha (equipo, zona, nivel, ánimo, salud, rasgos, pareja y objetos) y se resaltan los suyos; también hay ficha para zonas, bases y tumbas.
 - Menú de ajustes: relaciones, memoria, romance (no / distinto género / libre), drama, letalidad, cómo se llevan al empezar y relaciones de partida (parejas, amigos, familia, rivales).

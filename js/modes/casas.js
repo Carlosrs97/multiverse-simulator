@@ -130,7 +130,24 @@ const EVENTS = [
   T("b",1,"{A} desconfía y abandona el banquete antes de tiempo.","{A} grows suspicious and leaves the feast early."),
   T("b",2,"Las puertas se cierran: {A} acaba con {B} en mitad del banquete.","The doors shut: {A} cuts down {B} in the middle of the feast.",{ k: [1], by: [0] }),
   T("b",4,"{A}, {B} y {C} salen vivos del salón. {D}, no.","{A}, {B} and {C} leave the hall alive. {D} does not.",{ k: [3], by: [0, 1, 2], side: [[0, 1], [0, 2]] }),
-  T("b",1,"{A} bebe del vino equivocado.","{A} drinks the wrong wine.",{ k: [0] })
+  T("b",1,"{A} bebe del vino equivocado.","{A} drinks the wrong wine.",{ k: [0] }),
+  // ---- poco probables y más muertes ----
+  T("c",1,"Un cometa cruza el cielo. Los sacerdotes dicen que {hA} está bendecida.","A comet crosses the sky. The priests say {hA} is blessed.",{ w: 0.3, fx: (X, a) => { X.stat(a, "diplo", 12); X.stat(a, "army", 8); } }),
+  T("c",1,"{A} descubre que es hij{A:o} bastard{A:o} de otra casa. Nadie en {hA} vuelve a mirarle igual.","{A} discovers {A:they} is the bastard child of another house. No one in {hA} looks at {A:them} the same way.",{ w: 0.3, fx: (X, a) => X.stat(a, "diplo", -10) }),
+  T("c",1,"Un dragón se posa en las murallas de {hA}, mira a {A} y se va.","A dragon lands on {hA}'s walls, stares at {A} and flies off.",{ w: 0.2, fx: (X, a) => { X.lv(a, 2); X.stat(a, "diplo", 10); } }),
+  T("c",1,"Un dragón se posa en las murallas de {hA}. {A} no sobrevive al encuentro.","A dragon lands on {hA}'s walls. {A} doesn't survive the encounter.",{ w: 0.15, k: [0] }),
+  T("c",1,"{A} encuentra una mina de oro bajo el castillo de {hA}.","{A} finds a gold mine under {hA}'s castle.",{ w: 0.3, fx: (X, a) => X.stat(a, "wealth", 30) }),
+  T("c",1,"La peste llega a {hA}. {A} es de los primeros en caer.","The plague reaches {hA}. {A} is among the first to fall.",{ w: 0.5, k: [0], fx: (X, a) => X.stat(a, "army", -15) }),
+  T("c",2,"{A} reta a {B} a un juicio por combate y gana.","{A} demands trial by combat against {B} and wins.",{ k: [1], by: [0], xp: [0] }),
+  T("c",2,"{A} envenena la copa de {B} en pleno consejo.","{A} poisons {B}'s cup in the middle of the council.",{ k: [1], by: [0] }),
+  T("c",2,"{A} contrata a un asesino sin rostro para acabar con {B}.","{A} hires a faceless assassin to kill {B}.",{ k: [1], by: [0], req: (X, a) => X.H(a).wealth >= 30, fx: (X, a) => X.stat(a, "wealth", -20) }),
+  T("c",1,"{A} se cae del caballo durante una cacería y no se levanta.","{A} falls from {A:their} horse during a hunt and doesn't get up.",{ k: [0] }),
+  T("w",2,"{A} lidera una carga suicida que atraviesa las líneas de {hB} y acaba con {B}.","{A} leads a suicide charge through {hB}'s lines and cuts down {B}.",{ k: [1], by: [0], xp: [0] }),
+  T("w",2,"{A} incendia el campamento de {hB} por la noche. {B} muere entre las llamas.","{A} sets {hB}'s camp ablaze at night. {B} dies in the flames.",{ k: [1], by: [0], fx: (X, a, b) => X.stat(b, "army", -12) }),
+  T("w",1,"{A} se ahoga cruzando el río con su armadura.","{A} drowns crossing the river in full armor.",{ k: [0] }),
+  T("w",2,"Una flecha perdida de {A} alcanza a {B} en el único hueco de su armadura.","A stray arrow from {A} hits {B} in the only gap in {B:their} armor.",{ k: [1], by: [0], w: 0.6 }),
+  T("w",2,"{A} y {B} se desafían en el campo de batalla. Los ejércitos se detienen para mirar. Gana {A}.","{A} and {B} challenge each other on the battlefield. Both armies stop to watch. {A} wins.",{ k: [1], by: [0], xp: [0], w: 1.2 }),
+  T("b",2,"{A} se levanta en mitad de la boda y declara su amor por {B}. Nadie sabe dónde mirar.","{A} stands up mid-wedding and declares {A:their} love for {B}. No one knows where to look.",{ w: 0.4 })
 ];
 
 export const casas = {
