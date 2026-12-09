@@ -8,7 +8,7 @@ import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
 const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
 const sampleCast = () => SAMPLE.map(([name, gender]) => ({ name, gender, img: null, traits: [] }));
 const ALLY_COLORS = ["#4fb0ff","#7ed46b","#c78bff","#ffd23f","#ff7ab6","#4ee0c8","#ff9f43","#a3b1ff"];
-const GLOBAL_ICON = { meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
+const GLOBAL_ICON = { cold: "sleepingbag", meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
 const HOUSE_STYLE = { war: ["#ff4b3a", "sword"], ally: ["#5fd38a", "link"], none: ["#9fc3ff", "scroll"] };
 const STAT_STYLE = { army: ["#ff8a5c", "sword"], wealth: ["#ffd23f", "coin"], diplo: ["#9fc3ff", "scroll"] };
 const REL_STYLE = { couple: ["#ff5fa2", "heart"], friend: ["#5fd38a", "users"], enemy: ["#ff4b3a", "grudge"], split: ["#c78bff", "heartbreak"], neutral: ["#98a2b6", "link"] };
@@ -285,6 +285,7 @@ function evHTML(st, fresh) {
     ...ev.got.map((k) => itemTag(k, tx("gets"))),
     ...ev.loot.map((k) => itemTag(k, tx("loots"))),
     ...ev.stolen.map((k) => itemTag(k, tx("steals"))),
+    ...(ev.used || []).map((k) => itemTag(k, tx("uses"))),
     al != null ? `<span class="tag" style="color:${ALLY_COLORS[al % 8]}">${icon("link")}<span>${esc(tx("joins"))}</span></span>` : "",
     ev.broke ? `<span class="tag" style="color:var(--acc)">${icon("broken")}<span>${esc(tx("breaks"))}</span></span>` : "",
     ev.kind === "revenge" ? `<span class="tag" style="color:#ff4b3a">${icon("grudge")}<span>${esc(tx("revengeTag"))}</span></span>` : "",
@@ -536,7 +537,7 @@ function renderSide(fresh) {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
       const health = alive ? healthHTML(p, s.p[p.id]) : "";
       const old = prevS.p[p.id][3];
-      const items = m.items && alive ? `<div class="inv">${inv.map((it) => `<i class="${old.includes(it) ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}" style="color:${m.items[it].c}">${icon(it)}</i>`).join("")}</div>` : "";
+      const items = m.items && alive ? `<div class="inv">${inv.map((it) => `<i class="${old.includes(it) ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
       const open = openMem === p.id;
       return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;
@@ -712,7 +713,7 @@ $("feed").addEventListener("click", (e) => { if (touch && e.target.closest(".av"
 let tipT = null;
 document.addEventListener("click", (e) => {
   if (!touch) return;
-  const el = e.target.closest(".av[title], .pd, .base");
+  const el = e.target.closest(".av[title], .pd, .base, .inv i[title], .trc[title]");
   if (!el) return;
   const name = el.getAttribute("title") || el.querySelector("title")?.textContent;
   if (!name) return;

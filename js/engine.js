@@ -177,6 +177,16 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     razeRival: (p) => { const x = bases.find((b) => b.alive && b.z === p.z && b.members.some((id) => P[id].alive) && !baseOwner(b, p)); if (x) { x.alive = false; if (cur) cur.base = ["down", x.id]; } },
     razeOrphan: (p) => { const x = bases.find((b) => b.alive && b.z === p.z && !b.members.some((id) => P[id].alive)); if (x) { x.alive = false; if (cur) cur.base = ["down", x.id]; } }
   });
+  // Objetos y público: quién lleva qué y cuánta gente hay alrededor.
+  Object.assign(X, {
+    item: (p, i) => p.inv.includes(i),
+    use: (p, i) => { const k = p.inv.indexOf(i); if (k >= 0) p.inv.splice(k, 1); if (cur && !cur.used.includes(i)) cur.used.push(i); },
+    shows: (i) => { if (cur && !cur.used.includes(i)) cur.used.push(i); },
+    give: (p, i) => { const ok = give(p, i); if (ok && cur) cur.got.push(i); return ok; },
+    take: (from, to, i) => { const k = from.inv.indexOf(i); if (k < 0) return false; from.inv.splice(k, 1); const ok = give(to, i); if (ok && cur) cur.stolen.push(i); return ok; },
+    crowd: (p) => alive().filter((q) => q !== p && (!MAP || q.z === p.z)).length,
+    setWounds: (p, d) => { p.wounds = Math.max(0, Math.min(3, p.wounds + d)); p.woundAge = 0; }
+  });
   Object.assign(X, { teams: TEAMS, allied, sameSide, wounded: (p) => p.wounds > 0, inAlliance: (p) => p.al != null });
 
   const leave = (p) => {
@@ -214,7 +224,9 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     v.al = null; v.wounds = 0;
   }
   // Probabilidad de que {A} gane a {B} en un enfrentamiento: nivel, y en casas también ejército.
-  const power = (p) => p.lv + 2 + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2; // rasgo; y el estado físico: herido, con hambre o con sed se pelea peor
+  // El mejor arma que lleve suma a su fuerza (cuchillo +1, arco/lanza +1,5, hacha +2).
+  const weapon = (p) => Math.max(0, ...p.inv.map((i) => (M.items && M.items[i] && M.items[i].pow) || 0));
+  const power = (p) => p.lv + 2 + weapon(p) + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2; // rasgo; y el estado físico: herido, con hambre o con sed se pelea peor
   const winChance = (a, b) => {
     let sa = power(a), sb = power(b);
     if (M.houses && a.g !== b.g) { sa += H[a.g].army / 12; sb += H[b.g].army / 12; }
@@ -304,7 +316,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   };
   const actorLethal = (a, l) => Math.min(0.95, l * (has(a, "aggressive") ? 1.3 : 1) * (has(a, "kind") || has(a, "cowardly") ? 0.75 : 1) * (1 + cond(a) * 0.12)); // rasgo y estado
 
-  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [] });
+  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [] });
   const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
 
   // Eventos que salen de la memoria: llorar a alguien o vengarse (puede salir mal).
@@ -356,9 +368,14 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     for (const p of shuffle(alive())) {
       if (over()) break;
       const say = (text, kind, pri) => evs.push({ p, text, kind, pri });
+      // Quien lleva botiquín se cura la herida antes de que empeore.
+      if (p.wounds > 0 && cfg.survival && p.inv.includes("medkit") && p.woundAge >= 1) {
+        p.inv.splice(p.inv.indexOf("medkit"), 1); p.wounds--; p.woundAge = 0;
+        evs.push({ p, text: SV.selfMed, kind: "share", pri: 1, used: "medkit" });
+      }
       if (p.wounds > 0 && cfg.survival) {
         const q = alive().filter((q) => q !== p && (!MAP || q.z === p.z) && q.inv.includes("medkit") && (sameSide(p, q) || R[q.id][p.id] >= 50))[0];
-        if (q && p.woundAge >= 1) { q.inv.splice(q.inv.indexOf("medkit"), 1); p.wounds--; p.woundAge = 0; X.add(p, q, 15); evs.push({ p: q, q: p, text: SV.shareMed, kind: "share", pri: 1 }); }
+        if (q && p.woundAge >= 1) { q.inv.splice(q.inv.indexOf("medkit"), 1); p.wounds--; p.woundAge = 0; X.add(p, q, 15); evs.push({ p: q, q: p, text: SV.shareMed, kind: "share", pri: 1, used: "medkit" }); }
       }
       if (p.wounds > 0 && cfg.survival) {
         p.woundAge++;
@@ -370,13 +387,13 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
         p.hunger += 0.5 * (atBase ? 0.5 : 1);
         if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
         // Con cantimplora siempre se bebe a tiempo.
-        if (p.thirst >= 2 && p.inv.includes("water")) { p.thirst = 0; say(SV.drink, "drink", 0); }
-        if (p.hunger >= 2.5 && p.inv.includes("food")) { p.inv.splice(p.inv.indexOf("food"), 1); p.hunger = 0; say(SV.eat, "eat", 0); }
+        if (p.thirst >= 2 && p.inv.includes("water")) { p.thirst = 0; evs.push({ p, text: SV.drink, kind: "drink", pri: 0, used: "water" }); }
+        if (p.hunger >= 2.5 && p.inv.includes("food")) { p.inv.splice(p.inv.indexOf("food"), 1); p.hunger = 0; evs.push({ p, text: SV.eat, kind: "eat", pri: 0, used: "food" }); }
         // Aliados, compañeros y amigos comparten lo que tienen (en el mapa, solo si están en la misma zona).
         const near = (q) => q !== p && q.alive && (!MAP || q.z === p.z);
         const helper = (item) => alive().filter((q) => near(q) && q.inv.includes(item) && (sameSide(p, q) || R[q.id][p.id] >= 50)).sort((x, y) => R[y.id][p.id] - R[x.id][p.id])[0];
-        if (p.thirst >= 2) { const q = helper("water"); if (q) { p.thirst = 0; X.add(p, q, 10); evs.push({ p: q, q: p, text: SV.shareWater, kind: "share", pri: 1 }); } }
-        if (p.hunger >= 2.5) { const q = helper("food"); if (q) { q.inv.splice(q.inv.indexOf("food"), 1); p.hunger = 0; q.hunger = Math.max(0, q.hunger - 1); X.add(p, q, 12); evs.push({ p: q, q: p, text: SV.shareFood, kind: "share", pri: 1 }); } }
+        if (p.thirst >= 2) { const q = helper("water"); if (q) { p.thirst = 0; X.add(p, q, 10); evs.push({ p: q, q: p, text: SV.shareWater, kind: "share", pri: 1, used: "water" }); } }
+        if (p.hunger >= 2.5) { const q = helper("food"); if (q) { q.inv.splice(q.inv.indexOf("food"), 1); p.hunger = 0; q.hunger = Math.max(0, q.hunger - 1); X.add(p, q, 12); evs.push({ p: q, q: p, text: SV.shareFood, kind: "share", pri: 1, used: "food" }); } }
         if (p.thirst >= 3 && !p.warned.t) { p.warned.t = 1; say(SV.thirst, "worse", 1); }
         if (p.hunger >= 3 && !p.warned.h) { p.warned.h = 1; say(SV.hunger, "worse", 1); }
         if (p.thirst < 3) p.warned.t = 0;
@@ -401,6 +418,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
       if (e.kind === "die" && (over() || !e.p.alive || alive().length <= 1)) continue;
       const ev = cur = base(e.q ? [e.p, e.q] : [e.p], e.text);
       ev.kind = e.kind === "die" ? "starve" : e.kind === "worse" ? "worse" : "relief";
+      if (e.used) ev.used.push(e.used);
       if (MAP) ev.z = e.p.z;
       if (e.kind === "die") kill(e.p, null, ph, ev, dead);
       steps.push({ type: "ev", ev, left: alive().length, s: snap() });
@@ -482,13 +500,14 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
           let t = null;
           // 1) evento de relaciones, según el nivel de drama
           if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1)) {
-            const fits = (t) => t.n <= near.length && t.k.length < nAlive;
+            const bioR = MAP ? MAP.zones[a.z].bio : null;
+            const fits = (t) => t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bioR));
             for (const c of weighted(relPool.filter(fits), traitMul(a))) { act = chooseReq(c, near); if (act) { t = c; break; } }
           }
           // 2) evento propio del universo
           if (!t) {
             const bio = MAP ? MAP.zones[a.z].bio : null;
-            const fits = (t) => t.ph.includes(ph.id) && t.n <= near.length && t.k.length < nAlive && (!t.bio || t.bio.includes(bio)) &&
+            const fits = (t) => t.ph.includes(ph.id) && t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bio)) &&
               (!t.need || a.inv.includes(t.need)) && (!t.needWound || a.wounds > 0) && (!(t.al === "break" || t.ally) || a.al != null || (t.ally && TEAMS && !M.houses));
             const fatal = Math.random() < actorLethal(a, lethal);
             let cands = weighted(M.T.filter((t) => fits(t) && (t.k.length > 0) === fatal), traitMul(a));
@@ -503,6 +522,20 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
             if (Math.random() > pA) act.reverse();
           }
           // rasgo: afortunados y astutos a veces se libran de una muerte segura
+          // Objetos defensivos: el escudo para un golpe (y se rompe); los prismáticos avisan de una emboscada.
+          if (ESC && t.k.length === 1 && !t.rel && t.by.length) {
+            const v = act[t.k[0]], k = act[t.by[0]];
+            const def = v.inv.includes("shield") && Math.random() < 0.55 ? "shield" : v.inv.includes("binoculars") && Math.random() < 0.3 ? "binoculars" : null;
+            if (def) {
+              ev = cur = base([k, v], def === "shield" ? ESC.shield : ESC.spotted);
+              ev.kind = "escape"; ev.used.push(def); if (def === "shield") v.inv.splice(v.inv.indexOf("shield"), 1);
+              if (MAP) ev.z = v.z;
+              if (cfg.rel) { X.add(v, k, -40); X.mem(v, "attacked", { b: k }); }
+              steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+              cur = null;
+              continue;
+            }
+          }
           if (ESC && t.k.length === 1 && !t.rel) {
             const v = act[t.k[0]], k = t.by.length ? act[t.by[0]] : null;
             const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0);
@@ -523,6 +556,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
           if (MAP) ev.z = a.z;
           const A = act[0];
           for (const it of t.get) { const item = it === "pack" ? pick(M.pack) : it; if (give(A, item)) ev.got.push(item); }
+          if (t.need) ev.used.push(t.need);
           if (t.use && t.need) A.inv.splice(A.inv.indexOf(t.need), 1);
           if (t.steal) { const b = act[1]; for (const it of b.inv.splice(0)) if (give(A, it)) ev.stolen.push(it); if (cfg.rel) { X.add(b, A, -40); X.mem(b, "robbed", { b: A }); } }
           if (t.hurt && cfg.rel) { X.add(act[1], A, -55); X.mem(act[1], "attacked", { b: A }); }

@@ -7,16 +7,25 @@
 //   steal: {A} se queda con lo de {B}
 import { T, L } from "../engine.js";
 
+// pow = cuánto suma en un enfrentamiento. use = para qué sirve (se muestra al pasar el cursor).
 export const ITEMS = {
-  knife:  { es: "Cuchillo",   en: "Knife",   c: "#d7dde8" },
-  spear:  { es: "Lanza",      en: "Spear",   c: "#e0b070" },
-  bow:    { es: "Arco",       en: "Bow",     c: "#c98b4a" },
-  medkit: { es: "Botiquín",   en: "Med kit", c: "#ff5d6c" },
-  water:  { es: "Cantimplora",en: "Canteen", c: "#4fb0ff" },
-  food:   { es: "Comida",     en: "Food",    c: "#7ed46b" },
-  rope:   { es: "Cuerda",     en: "Rope",    c: "#d9c08b" }
+  knife:      { es: "Cuchillo",        en: "Knife",          c: "#d7dde8", pow: 1,   use: L("Arma ligera: lanzar, rematar, cortar cuerdas.", "Light weapon: throw, finish off, cut ropes.") },
+  spear:      { es: "Lanza",           en: "Spear",          c: "#e0b070", pow: 1.5, use: L("Arma de alcance: atacar sin acercarse demasiado.", "Reach weapon: strike without getting too close.") },
+  bow:        { es: "Arco",            en: "Bow",            c: "#c98b4a", pow: 1.5, use: L("Atacar desde lejos y cazar.", "Attack from afar and hunt.") },
+  axe:        { es: "Hacha",           en: "Axe",            c: "#b0b8c4", pow: 2,   use: L("El arma más dura; también tala y rompe escudos.", "The toughest weapon; also chops wood and breaks shields.") },
+  shield:     { es: "Escudo",          en: "Shield",         c: "#8fa3c0", use: L("Para un golpe mortal y se rompe.", "Blocks one deadly blow, then breaks.") },
+  medkit:     { es: "Botiquín",        en: "Med kit",        c: "#ff5d6c", use: L("Cura una herida, propia o de un aliado.", "Heals one wound, yours or an ally's.") },
+  water:      { es: "Cantimplora",     en: "Canteen",        c: "#4fb0ff", use: L("Quita la sed y hace que vuelva más despacio.", "Quenches thirst and slows it down.") },
+  food:       { es: "Comida",          en: "Food",           c: "#7ed46b", use: L("Quita el hambre cuando hace falta.", "Removes hunger when needed.") },
+  rope:       { es: "Cuerda",          en: "Rope",           c: "#d9c08b", use: L("Trampas, trepar y dormir a salvo en los árboles.", "Traps, climbing and sleeping safely up a tree.") },
+  torch:      { es: "Antorcha",        en: "Torch",          c: "#ff9f43", use: L("Explorar cuevas y espantar bestias.", "Explore caves and scare off beasts.") },
+  sleepingbag:{ es: "Saco de dormir",  en: "Sleeping bag",   c: "#7a8cff", use: L("Protege del frío de la noche.", "Protects from the cold at night.") },
+  binoculars: { es: "Prismáticos",     en: "Binoculars",     c: "#9fd8cb", use: L("Ver venir emboscadas y vigilar a otros.", "Spot ambushes coming and watch others.") },
+  poison:     { es: "Veneno",          en: "Poison",         c: "#a4e04f", use: L("Envenenar el agua o la comida de alguien.", "Poison someone's water or food.") },
+  flare:      { es: "Bengala",         en: "Flare",          c: "#ff4b6e", use: L("Pedir ayuda a los patrocinadores… y delatarse.", "Call sponsors for help… and give yourself away.") },
+  explosives: { es: "Explosivos",      en: "Explosives",     c: "#ffd23f", use: L("Trampas devastadoras y volar bases.", "Devastating traps and blowing up bases.") }
 };
-const PACK = ["water", "food", "rope", "medkit"];
+const PACK = ["water", "food", "rope", "medkit", "torch", "sleepingbag", "binoculars", "flare", "shield", "bow", "knife"];
 
 const EVENTS = [
   // ---- Baño de sangre ----
@@ -58,7 +67,7 @@ const EVENTS = [
   T("d",2,"{A} prepara una trampa con su cuerda y {B} cae de lleno en ella.","{A} rigs a trap with {A:their} rope and {B} walks right into it.",{k:[1],by:[0],need:"rope",use:true}),
   T("d",1,"{A} come unas bayas venenosas. Error fatal.","{A} eats poisonous berries. A fatal mistake.",{k:[0]}),
   T("n",2,"{A} sorprende a {B} mientras duerme.","{A} catches {B} asleep.",{k:[1],by:[0]}),
-  T("n",1,"{A} no sobrevive al frío de la noche.","{A} doesn't survive the freezing night.",{k:[0]}),
+  T("n",1,"{A} no sobrevive al frío de la noche.","{A} doesn't survive the freezing night.",{k:[0],req:(X,a)=>!X.item(a,"sleepingbag")}),
   T("dn",2,"{A} traiciona a {B} y le apuñala por la espalda.","{A} betrays {B} and stabs {B:them} in the back.",{k:[1],by:[0],same:true}),
   T("d",4,"{A}, {B} y {C} tienden una emboscada a {D}.","{A}, {B} and {C} ambush {D}.",{k:[3],by:[0,1,2]}),
   T("dn",2,"{A} y {B} luchan hasta el final. Solo {A} sale del bosque.","{A} and {B} fight to the end. Only {A} walks out of the woods.",{k:[1],by:[0]}),
@@ -120,6 +129,47 @@ const EVENTS = [
     {w:3,k:[2],by:[0,1],req:(X,a,b,c)=>X.teams&&c&&X.sameSide(a,b)&&!X.sameSide(a,c)&&X.rel(a,c)<=-30}),
   T("d",3,"{A} y {B} rodean a {C}: {hA} se cobra una pieza.","{A} and {B} corner {C}: {hA} claims a victim.",
     {w:2,k:[2],by:[0,1],side:[[0,1]],req:(X,a,b,c)=>X.teams&&c&&X.hs(a,b)==="same"&&!X.sameSide(a,c)}),
+  // ---- objetos nuevos: cómo se consiguen ----
+  T("b",1,"{A} arranca un hacha de la pared de la Cornucopia.","{A} yanks an axe off the wall of the Cornucopia.",{get:"axe"}),
+  T("b",1,"{A} se cuelga un arco y un carcaj lleno de flechas.","{A} slings a bow and a full quiver over {A:their} shoulder.",{get:"bow"}),
+  T("b",1,"{A} se cubre con un escudo y sale corriendo.","{A} grabs a shield for cover and runs.",{get:"shield"}),
+  T("b",1,"{A} mete unos prismáticos y una bengala en su mochila.","{A} stuffs binoculars and a flare into {A:their} pack.",{get:["binoculars","flare"]}),
+  T("b",1,"{A} encuentra una caja con explosivos y se la lleva con cuidado.","{A} finds a crate of explosives and carries it off carefully.",{get:"explosives"}),
+  T("d",1,"{A} recoge bayas venenosas y las machaca hasta hacer veneno.","{A} gathers poisonous berries and crushes them into poison.",{get:"poison"}),
+  T("d",1,"Un patrocinador le manda a {A} un saco de dormir.","A sponsor sends {A} a sleeping bag.",{get:"sleepingbag"}),
+  T("d",1,"{A} se fabrica un arco con una rama flexible y cuerda de tripa.","{A} makes a bow from a flexible branch and gut string.",{get:"bow",xp:[0]}),
+  T("dn",1,"{A} fabrica una antorcha con ramas y resina.","{A} makes a torch from branches and resin.",{get:"torch"}),
+  // ---- objetos: para qué sirven ----
+  T("d",1,"{A} tala unas ramas con su hacha y se construye un refugio.","{A} chops some branches with {A:their} axe and builds a shelter.",{need:"axe",xp:[0]}),
+  T("dn",2,"{A} parte el escudo de {B} de un hachazo, pero {B} consigue huir.","{A} splits {B}'s shield with an axe blow, but {B} gets away.",{need:"axe",req:(X,a,b)=>X.item(b,"shield")&&!X.sameSide(a,b),fx:(X,a,b)=>X.use(b,"shield"),hurt:true,w:2}),
+  T("dn",2,"{A} acaba con {B} de un solo hachazo.","{A} takes down {B} with a single axe blow.",{k:[1],by:[0],need:"axe",w:1.5}),
+  T("e",1,"{A} se protege tras su escudo y aguanta lo peor.","{A} hides behind {A:their} shield and rides out the worst.",{need:"shield",w:2}),
+  T("n",1,"{A} duerme calentit{A:o} en su saco mientras los demás tiritan.","{A} sleeps warm in {A:their} sleeping bag while everyone else shivers.",{need:"sleepingbag"}),
+  T("n",2,"{A} le presta su saco de dormir a {B}, que se estaba congelando.","{A} lends {B} {A:their} sleeping bag; {B} was freezing.",{need:"sleepingbag",req:(X,a,b)=>X.sameSide(a,b)||X.rel(a,b)>=40,fx:(X,a,b)=>{X.take(a,b,"sleepingbag");X.add(b,a,30);},w:1.5}),
+  T("dn",1,"{A} explora una cueva con su antorcha y encuentra un botiquín.","{A} explores a cave by torchlight and finds a med kit.",{need:"torch",get:"medkit",bio:["caves","mountain"]}),
+  T("dn",1,"{A} espanta a una manada de bestias agitando su antorcha.","{A} scares off a pack of beasts by waving {A:their} torch.",{need:"torch",xp:[0]}),
+  T("n",1,"La antorcha de {A} se apaga y se queda a oscuras.","{A}'s torch goes out and {A} is left in the dark.",{need:"torch",use:true}),
+  T("d",1,"{A} vigila el horizonte con sus prismáticos y elige bien su camino.","{A} scans the horizon with {A:their} binoculars and picks the safe route.",{need:"binoculars"}),
+  T("d",2,"Con sus prismáticos, {A} localiza a {B} y le tiende una emboscada.","Using {A:their} binoculars, {A} locates {B} and sets an ambush.",{need:"binoculars",k:[1],by:[0],w:1.5}),
+  T("dn",2,"{A} echa veneno en la cantimplora de {B}. {B} bebe y no vuelve a levantarse.","{A} slips poison into {B}'s canteen. {B} drinks and never gets up again.",{need:"poison",use:true,k:[1],by:[0],req:(X,a,b)=>X.item(b,"water")&&!X.sameSide(a,b),w:3}),
+  T("dn",2,"{A} envenena la comida de {B}, pero {B} nota el olor y la tira.","{A} poisons {B}'s food, but {B} smells it and throws it away.",{need:"poison",use:true,req:(X,a,b)=>X.item(b,"food")&&!X.sameSide(a,b),fx:(X,a,b)=>{X.use(b,"food");X.add(b,a,-50);X.mem(b,"attacked",{b:a});}}),
+  T("dn",1,"{A} se confunde de cantimplora y bebe su propio veneno.","{A} grabs the wrong flask and drinks {A:their} own poison.",{need:"poison",use:true,k:[0]}),
+  T("d",1,"{A} lanza una bengala y un patrocinador responde con un paquete.","{A} fires a flare and a sponsor answers with a package.",{need:"flare",use:true,get:["pack","pack"],w:1.5}),
+  T("n",2,"{A} lanza una bengala para pedir ayuda, pero la ve {B}, que llega antes que nadie.","{A} fires a flare for help, but {B} sees it and gets there first.",{need:"flare",use:true,k:[0],by:[1],req:(X,a,b)=>!X.sameSide(a,b)}),
+  T("dn",3,"{A} coloca explosivos en el camino. {B} y {C} no los ven venir.","{A} plants explosives on the trail. {B} and {C} never see it coming.",{need:"explosives",use:true,k:[1,2],by:[0],side:[[1,2]],w:2}),
+  T("d",1,"{A} manipula mal los explosivos y salta por los aires.","{A} mishandles the explosives and is blown sky-high.",{need:"explosives",use:true,k:[0]}),
+  T("dn",2,"{A} le pasa su cuchillo a {B} para que pueda defenderse.","{A} hands {B} {A:their} knife so {B} can defend {B:themselves}.",{need:"knife",req:(X,a,b)=>X.sameSide(a,b)&&!X.item(b,"knife"),fx:(X,a,b)=>{X.take(a,b,"knife");X.add(b,a,20);}}),
+  T("d",2,"{A} enseña a {B} a manejar el arco.","{A} teaches {B} how to handle a bow.",{need:"bow",req:(X,a,b)=>X.sameSide(a,b),fx:(X,a,b)=>X.lv(b,1)}),
+  T("d",1,"{A} caza un pájaro con su arco.","{A} shoots a bird with {A:their} bow.",{need:"bow",eat:[0],get:"food"}),
+  T("dn",1,"{A} afila su lanza contra una roca.","{A} sharpens {A:their} spear on a rock.",{need:"spear",xp:[0]}),
+  T("d",1,"La cuerda de {A} se rompe mientras trepa y cae.","{A}'s rope snaps mid-climb and {A} falls.",{need:"rope",use:true,wound:[0]}),
+  // ---- más eventos ----
+  T("d",1,"{A} encuentra un escondite perfecto y pasa el día sin que nadie le vea.","{A} finds a perfect hiding spot and goes unseen all day."),
+  T("dn",1,"{A} cae en una trampa ajena y sale de ella con una herida.","{A} steps into someone else's trap and gets out wounded.",{wound:[0]}),
+  T("d",2,"{A} sigue a {B} en silencio durante horas, sin decidirse a atacar.","{A} silently follows {B} for hours without daring to attack.",{req:(X,a,b)=>!X.sameSide(a,b)}),
+  T("n",1,"{A} oye un cañonazo y se pregunta quién habrá sido.","{A} hears a cannon and wonders who it was."),
+  T("d",2,"{A} y {B} se reparten lo que les queda en las mochilas.","{A} and {B} split whatever is left in their packs.",{ally:true,eat:[0,1]}),
+  T("n",2,"{A} y {B} se cuentan cómo era su vida antes de los Juegos.","{A} and {B} tell each other about their lives before the Games.",{ally:true}),
   // ---- La arena ataca ----
   T("e",1,"{A} corre más que el fuego y se salva por poco.","{A} outruns the fire and barely survives.",{xp:[0]}),
   T("e",1,"{A} sube a una roca justo a tiempo.","{A} climbs onto a rock just in time.",{xp:[0]}),

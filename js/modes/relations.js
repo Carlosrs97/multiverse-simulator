@@ -8,9 +8,13 @@
 // Fichas de género en el texto: {A:o} → o/a/e · {A:their} → his/her/their · {A:them}, {A:they}, {A:themselves}.
 import { L } from "../engine.js";
 
-const R = (n, es, en, o = {}) => ({ rel: true, ph: "*", n, es, en, k: o.k || [], by: o.by || [], req: o.req || (() => true), fx: o.fx || (() => {}), love: !!o.love, pref: o.pref || null, w: o.w || 1, get: [], need: null, xp: [], kind: null });
+const R = (n, es, en, o = {}) => ({ rel: true, ph: "*", n, es, en, bio: o.bio || null, k: o.k || [], by: o.by || [], req: o.req || (() => true), fx: o.fx || (() => {}), love: !!o.love, pref: o.pref || null, w: o.w || 1, get: [], need: null, xp: [], kind: null });
 
 export const REL = [
+  R(2, "{A} le cura una herida a {B} con su botiquín.", "{A} treats {B}'s wound with {A:their} med kit.",
+    { pref: "high", w: 2, req: (X, a, b) => X.item(a, "medkit") && X.wounded(b) && X.rel(a, b) > 10, fx: (X, a, b) => { X.use(a, "medkit"); X.setWounds(b, -1); X.add(b, a, 30); X.mem(b, "saved", { b: a }); } }),
+  R(2, "{A} le regala a {B} su cantimplora.", "{A} gives {B} {A:their} canteen.",
+    { pref: "high", req: (X, a, b) => X.item(a, "water") && !X.item(b, "water") && X.rel(a, b) > 30, fx: (X, a, b) => { X.take(a, b, "water"); X.add(b, a, 25); } }),
   R(2, "{A} y {B} se cuentan sus miedos junto al fuego.", "{A} and {B} share their fears by the fire.",
     { pref: "high", req: (X, a, b) => X.rel(a, b) > -10 && X.rel(b, a) > -10, fx: (X, a, b) => X.both(a, b, 22) }),
   R(2, "{A} hace reír a {B} en el peor momento posible.", "{A} makes {B} laugh at the worst possible moment.",
@@ -22,13 +26,17 @@ export const REL = [
   R(2, "{A} y {B} entrenan juntos hasta caer rendidos.", "{A} and {B} train together until they drop.",
     { pref: "high", req: (X, a, b) => X.avg(a, b) > 0, fx: (X, a, b) => { X.lv(a, 1); X.lv(b, 1); X.both(a, b, 10); } }),
   R(2, "{A} salva a {B} de caer por un barranco.", "{A} saves {B} from falling off a cliff.",
-    { fx: (X, a, b) => { X.add(b, a, 45); X.add(a, b, 12); X.mem(b, "saved", { b: a }); } }),
+    { bio: ["mountain", "caves"], fx: (X, a, b) => { X.add(b, a, 45); X.add(a, b, 12); X.mem(b, "saved", { b: a }); } }),
   R(2, "{A} le deja a {B} parte de su comida sin decir nada.", "{A} quietly leaves {B} part of {A:their} food.",
     { pref: "high", req: (X, a, b) => X.rel(a, b) > 0, fx: (X, a, b) => X.add(b, a, 25) }),
   R(2, "{A} y {B} discuten a gritos por una tontería.", "{A} and {B} have a shouting match over nothing.",
     { pref: "low", req: (X, a, b) => X.avg(a, b) < 35, fx: (X, a, b) => X.both(a, b, -22) }),
+  // "Delante de todos" solo si de verdad hay gente alrededor.
   R(2, "{A} humilla a {B} delante de todos.", "{A} humiliates {B} in front of everyone.",
-    { pref: "low", req: (X, a, b) => X.rel(a, b) < 25, fx: (X, a, b) => { X.add(b, a, -48); X.add(a, b, -8); X.mem(b, "humiliated", { b: a }); } }),
+    { pref: "low", req: (X, a, b) => X.rel(a, b) < 25 && X.crowd(a) >= 4,
+      fx: (X, a, b) => { X.add(b, a, -48); X.add(a, b, -8); X.mem(b, "humiliated", { b: a }); } }),
+  R(2, "{A} se burla de {B} sin piedad.", "{A} mocks {B} mercilessly.",
+    { pref: "low", req: (X, a, b) => X.rel(a, b) < 25, fx: (X, a, b) => { X.add(b, a, -32); X.add(a, b, -6); } }),
   R(2, "{A} y {B} por fin hacen las paces.", "{A} and {B} finally make peace.",
     { req: (X, a, b) => !X.has(a, "vengeful") && !X.has(b, "vengeful") && Math.min(X.rel(a, b), X.rel(b, a)) <= -30 && !X.memHas(a, "lost", b) && !X.memHas(b, "lost", a), fx: (X, a, b) => { X.set(a, b, 20); X.set(b, a, 20); } }),
   // ---- romance ----
@@ -78,6 +86,7 @@ export const SURVIVAL_TEXT = {
   dieHunger: L("{A} muere de hambre.", "{A} starves to death."),
   shareWater: L("{A} comparte su agua con {B}.", "{A} shares {A:their} water with {B}."),
   shareFood: L("{A} reparte su comida con {B}.", "{A} splits {A:their} food with {B}."),
+  selfMed: L("{A} usa su botiquín y se cura una herida antes de que empeore.", "{A} uses {A:their} med kit to treat a wound before it gets worse."),
   shareMed: L("{A} usa su botiquín para curar a {B}.", "{A} uses {A:their} med kit to patch up {B}."),
   stormHurt: L("La tormenta alcanza a {A}, que sale herid{A:o} por los pelos.", "The storm catches {A}, who gets out wounded by a hair."),
   stormDie: L("La tormenta engulle a {A}. No vuelve a salir.", "The storm swallows {A}. {A} never comes out.")

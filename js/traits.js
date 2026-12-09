@@ -31,5 +31,7 @@ export function randomTraits() {
 
 export const ESCAPE_TEXT = {
   alone: L("Por un instante parecía el final, pero {A} se libra por los pelos.", "For a moment it looked like the end, but {A} escapes by a hair."),
-  attack: L("{A} va a por {B}, pero {B} esquiva el golpe de milagro y huye.", "{A} goes for {B}, but {B} dodges the blow by a miracle and flees.")
+  attack: L("{A} va a por {B}, pero {B} esquiva el golpe de milagro y huye.", "{A} goes for {B}, but {B} dodges the blow by a miracle and flees."),
+  shield: L("{A} se lanza contra {B}, pero el escudo de {B} detiene el golpe. El escudo queda destrozado.", "{A} lunges at {B}, but {B}'s shield stops the blow. The shield is wrecked."),
+  spotted: L("Con sus prismáticos, {B} ve venir a {A} desde lejos y se escabulle a tiempo.", "Through {B:their} binoculars, {B} spots {A} coming from far away and slips off in time.")
 };
