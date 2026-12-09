@@ -1,0 +1,573 @@
+// Motor de simulación. No toca el DOM: recibe un reparto y unos ajustes y
+// devuelve una lista de pasos (fase, evento, recuento de caídos, ganador) con
+// una foto del estado después de cada paso, para reproducirlos uno a uno.
+//
+// Cada participante tiene: inventario, alianza, nivel de habilidad (1-10),
+// afinidad con cada uno de los demás (-100 a 100), pareja y memoria.
+// En los universos con casas (M.houses), cada casa tiene ejército, riqueza y
+// diplomacia, y entre casas puede haber guerra, alianza o nada.
+
+export const L = (es, en) => ({ es, en });
+// Plantilla de evento. Opciones: ver README.
+export const T = (ph, n, es, en, o = {}) => ({
+  ph, n, es, en,
+  k: o.k || [], by: o.by || [],
+  get: o.get ? [].concat(o.get) : [], need: o.need || null, use: !!o.use,
+  al: o.al || null, ally: !!o.ally, same: !!o.same, diff: !!o.diff, steal: !!o.steal, hurt: !!o.hurt,
+  xp: o.xp || [], w: o.w || 1,
+  // coherencia: side = pares de actores que deben ser del mismo bando (o true = todos)
+  side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null
+});
+
+export const DEFAULT_CFG = { survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "normal", start: "group", links: [] };
+export const MAX_LV = 10;
+const MAX_INV = 6;
+const ri = (n) => Math.floor(Math.random() * n);
+const pick = (a) => a[ri(a.length)];
+const clamp = (v, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
+export const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const weighted = (list, mul = () => 1) => list.map((t) => [t, (t.w || 1) * mul(t)]).filter((x) => x[1] > 0).map(([t, w]) => [t, Math.random() ** (1 / w)]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
+
+export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
+  const cfg = { ...DEFAULT_CFG, ...cfgIn };
+  const REL = extra.rel || [], MT = extra.memText || {}, ESC = extra.escape || null;
+  const n = cast.length;
+  const P = cast.map((c, i) => ({ id: i, name: c.name, img: c.img || null, gender: c.gender || "x", g: Math.floor(i / size), alive: true, kills: 0, lv: 1 + ri(3), wounds: 0, woundAge: 0, hunger: 0, thirst: 0, warned: {}, traits: cfg.traits ? (c.traits && c.traits.length ? c.traits.slice(0, 2) : extra.randomTraits ? extra.randomTraits() : []) : [], inv: [], al: null, partner: null, mem: [], fell: null }));
+  const R = Array.from({ length: n }, () => new Array(n).fill(0));
+  // rasgo: ¿tiene p este rasgo?
+  const has = (p, t) => p.traits.includes(t);
+  const fam = new Set();
+  const pk = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const steps = [], order = [];
+  const alls = new Map();
+  let nextAl = 0, cur = null; // cur = evento en construcción
+
+  // ---- casas ----
+  const nG = Math.max(...P.map((p) => p.g)) + 1;
+  // Equipos: en Casas siempre; en la Arena, cuando los distritos tienen más de un tributo.
+  const TEAMS = !!M.houses || (!!M.teams && size > 1);
+  const H = Array.from({ length: nG }, () => ({ army: 30 + ri(41), wealth: 30 + ri(41), diplo: 30 + ri(41) }));
+  const HS = new Map(); // "g1-g2" → "war" | "ally"
+  if (M.houses) for (let a = 0; a < nG; a++) for (let b = a + 1; b < nG; b++) { const r = Math.random(); if (r < 0.2) HS.set(pk(a, b), "war"); else if (r < 0.3) HS.set(pk(a, b), "ally"); }
+
+  // ---- mapa (modo experimental) ----
+  // Zonas con bioma, tormenta que se cierra y bases. Solo interactúa quien está en la misma zona.
+  const MAP = M.map ? M.genMap(n) : null;
+  const zc = (z) => ({ x: MAP.zones[z].x * 100 + 50, y: MAP.zones[z].y * 100 + 50 });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let storm = null;
+  const bases = [];
+  let nextBase = 0;
+  if (MAP) {
+    const c = zc(ri(MAP.zones.length));
+    const r0 = Math.max(...MAP.zones.map((_, z) => dist(zc(z), c))) + 60;
+    storm = { cx: c.x, cy: c.y, r: r0, r0 };
+    // Se cae en paracaídas: cada equipo (o cada persona sola) en una zona al azar.
+    const spot = new Map();
+    for (const p of P) {
+      const key = size > 1 && M.teams ? "g" + p.g : "p" + p.id;
+      if (!spot.has(key)) spot.set(key, ri(MAP.zones.length));
+      p.z = spot.get(key);
+    }
+  }
+  const inStorm = (z, margin = 0) => dist(zc(z), { x: storm.cx, y: storm.cy }) <= storm.r - margin;
+
+  // ---- relaciones iniciales ----
+  if (cfg.rel) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) {
+    if (cfg.start === "group" && P[i].g === P[j].g) R[i][j] = 25;
+    if (cfg.start === "random") R[i][j] = ri(51) - 25;
+    if (M.houses && P[i].g !== P[j].g) { const s = HS.get(pk(P[i].g, P[j].g)); if (s === "war") R[i][j] -= 20; if (s === "ally") R[i][j] += 15; }
+    if (has(P[j], "charismatic")) R[i][j] += 10; // rasgo
+    if (TEAMS && !M.houses && P[i].g === P[j].g) R[i][j] = Math.max(R[i][j], 40); // compañeros de distrito
+  }
+  if (cfg.rel) for (const l of cfg.links || []) {
+    const a = P.find((p) => p.name === l.a), b = P.find((p) => p.name === l.b);
+    if (!a || !b || a === b) continue;
+    const v = { couple: 80, friends: 70, family: 60, rivals: -70 }[l.type] ?? 0;
+    R[a.id][b.id] = R[b.id][a.id] = v;
+    if (l.type === "couple") { if (a.partner != null) P[a.partner].partner = null; if (b.partner != null) P[b.partner].partner = null; a.partner = b.id; b.partner = a.id; }
+    if (l.type === "family") fam.add(pk(a.id, b.id));
+  }
+
+  const lethalMul = { low: 0.7, normal: 1, high: 1.35 }[cfg.lethal] || 1;
+  const dramaP = cfg.rel ? ({ low: 0.14, mid: 0.3, high: 0.48 }[cfg.drama] || 0.3) : 0;
+  const relPool = REL.filter((t) => cfg.romance !== "off" || !t.love);
+
+  // ---- contexto que usan las plantillas con req()/fx() ----
+  const X = {
+    rel: (a, b) => R[a.id][b.id],
+    avg: (a, b) => (R[a.id][b.id] + R[b.id][a.id]) / 2,
+    // rasgo: amable y carismático multiplican el cariño; rencoroso, el odio
+    add: (a, b, v) => {
+      if (v > 0) { if (has(a, "kind")) v *= 1.5; if (has(b, "charismatic")) v *= 1.4; if (has(a, "vengeful")) v *= 0.8; }
+      else { if (has(a, "vengeful")) v *= 1.5; if (has(a, "kind")) v *= 0.7; if (has(a, "aggressive")) v *= 1.2; }
+      R[a.id][b.id] = clamp(R[a.id][b.id] + v);
+    },
+    has,
+    set: (a, b, v) => { R[a.id][b.id] = clamp(v); },
+    both: (a, b, v) => { X.add(a, b, v); X.add(b, a, v); },
+    mem: (p, t, o = {}) => { if (cfg.rel) p.mem.push({ t, b: o.b ? o.b.id : null, x: o.x != null ? o.x : null, at: steps.length, done: false }); },
+    memHas: (p, t, q) => p.mem.some((m) => m.t === t && m.b === q.id),
+    fam: (a, b) => fam.has(pk(a.id, b.id)),
+    compat: (a, b) => cfg.rel && cfg.romance !== "off" && !X.fam(a, b) && (cfg.romance === "free" || (a.gender !== b.gender && a.gender !== "x" && b.gender !== "x")),
+    single: (p) => p.partner == null,
+    partners: (a, b) => a.partner === b.id,
+    couple: (a, b) => { a.partner = b.id; b.partner = a.id; R[a.id][b.id] = Math.max(R[a.id][b.id], 75); R[b.id][a.id] = Math.max(R[b.id][a.id], 75); },
+    split: (a, b) => { a.partner = null; b.partner = null; },
+    // habilidad
+    lv: (p, d = 1, fromKill = false) => { const old = p.lv; if (d > 0 && !fromKill && has(p, "wise")) d *= 2; p.lv = clamp(p.lv + d, 1, MAX_LV); if (cur && p.lv !== old) cur.lv.push([p.id, p.lv]); },
+    // casas
+    H: (p) => H[p.g],
+    hs: (a, b) => (a.g === b.g ? "same" : HS.get(pk(a.g, b.g)) || "none"),
+    setHs: (a, b, s) => {
+      if (a.g === b.g) return;
+      if (s === "none") HS.delete(pk(a.g, b.g)); else HS.set(pk(a.g, b.g), s);
+      if (cur) cur.house.push([s, a.g, b.g]);
+      if (cfg.rel) for (const p of P) for (const q of P) if (p.g === a.g && q.g === b.g) { const d = s === "war" ? -20 : s === "ally" ? 15 : 5; X.both(p, q, d); }
+    },
+    stat: (p, k, d) => { const h = H[p.g]; const v = clamp(h[k] + d, 0, 100); if (v !== h[k] && cur) cur.stat.push([p.g, k, v - h[k]]); h[k] = v; },
+    houseOf: (p) => p.g,
+    warCount: (p) => [...HS].filter(([k, s]) => s === "war" && k.split("-").map(Number).includes(p.g)).length
+  };
+  const status = (a, b) => {
+    if (a.partner === b.id) return "couple";
+    const x = R[a.id][b.id], y = R[b.id][a.id];
+    if (Math.min(x, y) <= -50) return "enemy";
+    if ((x + y) / 2 >= 50 && Math.min(x, y) >= 30) return "friend";
+    return null;
+  };
+
+  const alive = () => P.filter((p) => p.alive);
+  const aliveHouses = () => [...new Set(alive().map((p) => p.g))];
+  const over = () => (M.over ? M.over(alive()) : TEAMS ? new Set(alive().map((p) => p.g)).size <= 1 : alive().length <= 1);
+  const relSnap = () => {
+    if (!cfg.rel) return [];
+    const out = [], al = alive();
+    for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
+      const s = status(al[i], al[j]);
+      if (s) out.push([al[i].id, al[j].id, s, Math.round((R[al[i].id][al[j].id] + R[al[j].id][al[i].id]) / 2)]);
+    }
+    return out;
+  };
+  const snap = () => ({
+    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p)]),
+    r: relSnap(),
+    h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
+    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r)] } : null,
+    hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
+  });
+  const allied = (a, b) => a.al != null && a.al === b.al;
+  // Estado físico de 0 (bien) a ~6 (crítico): heridas, hambre y sed suman.
+  function cond(p) { return Math.round((p.wounds * 1.2 + Math.max(0, p.hunger - 2) * 0.7 + Math.max(0, p.thirst - 2) * 1) * 10) / 10; }
+  // Mismo bando: aliados, o en casas, misma casa o casas aliadas.
+  const sameSide = (a, b) => allied(a, b) || (TEAMS && (a.g === b.g || HS.get(pk(a.g, b.g)) === "ally"));
+  // ¿Pueden enfrentarse a muerte sin que sea una traición?
+  const canFight = (a, b) => !sameSide(a, b) && a.partner !== b.id;
+  // Bases: pertenecen a quien la levantó y a su bando.
+  const baseOwner = (b, p) => b.members.includes(p.id) || b.members.some((id) => P[id].alive && sameSide(P[id], p));
+  const baseHere = (p) => MAP && bases.find((b) => b.alive && b.z === p.z && baseOwner(b, p));
+  const enemyBaseHere = (a, b) => MAP && bases.find((x) => x.alive && x.z === a.z && baseOwner(x, b) && !baseOwner(x, a));
+  Object.assign(X, {
+    map: !!MAP, zone: (p) => p.z, bio: (p) => (MAP ? MAP.zones[p.z].bio : null),
+    hasBase: (p) => !!baseHere(p), enemyBase: (a, b) => !!enemyBaseHere(a, b),
+    orphanBase: (p) => MAP && bases.some((b) => b.alive && b.z === p.z && !b.members.some((id) => P[id].alive)),
+    buildBase: (list) => { const b = { id: nextBase++, z: list[0].z, members: list.map((p) => p.id), alive: true, color: list[0].g }; bases.push(b); if (cur) cur.base = ["up", b.id]; return b; },
+    razeBase: (a, b) => { const x = enemyBaseHere(a, b); if (x) { x.alive = false; if (cur) cur.base = ["down", x.id]; } },
+    rivalBase: (p) => MAP && bases.some((b) => b.alive && b.z === p.z && b.members.some((id) => P[id].alive) && !baseOwner(b, p)),
+    razeRival: (p) => { const x = bases.find((b) => b.alive && b.z === p.z && b.members.some((id) => P[id].alive) && !baseOwner(b, p)); if (x) { x.alive = false; if (cur) cur.base = ["down", x.id]; } },
+    razeOrphan: (p) => { const x = bases.find((b) => b.alive && b.z === p.z && !b.members.some((id) => P[id].alive)); if (x) { x.alive = false; if (cur) cur.base = ["down", x.id]; } }
+  });
+  Object.assign(X, { teams: TEAMS, allied, sameSide, wounded: (p) => p.wounds > 0, inAlliance: (p) => p.al != null });
+
+  const leave = (p) => {
+    if (p.al == null) return;
+    const id = p.al, set = alls.get(id);
+    set.delete(p.id); p.al = null;
+    if (set.size < 2) { for (const o of set) P[o].al = null; alls.delete(id); }
+  };
+  const join = (group) => {
+    let id = group.find((p) => p.al != null)?.al;
+    if (id == null) { id = nextAl++; alls.set(id, new Set()); }
+    for (const p of group) if (p.al !== id) { leave(p); if (!alls.has(id)) alls.set(id, new Set()); alls.get(id).add(p.id); p.al = id; }
+    if (cfg.rel) for (const a of group) for (const b of group) if (a !== b) X.add(a, b, 15);
+    return id;
+  };
+  const give = (p, item) => { if (p.inv.length < MAX_INV && !p.inv.includes(item)) { p.inv.push(item); return true; } return false; };
+
+  // Una muerte deja huella en quien quería a la víctima, sube el nivel de quien mata y debilita su casa.
+  function kill(v, killer, ph, ev, dead) {
+    const wasAl = v.al;
+    leave(v); v.al = wasAl; // se recuerda su alianza un momento para quien la llore
+    v.alive = false; v.fell = ph.t;
+    ev.k.push(v.id); dead.push(v.id); order.push(v.id);
+    if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); }
+    v.inv = [];
+    if (M.houses) X.stat(v, "army", -4);
+    if (cfg.rel) for (const p of alive()) {
+      if (killer && p === killer) continue;
+      const loved = p.partner === v.id, close = R[p.id][v.id] >= 50 || (v.al != null && p.al === v.al);
+      if (!loved && !close) continue;
+      if (killer) R[p.id][killer.id] = Math.min(R[p.id][killer.id], loved ? -95 : -65);
+      p.mem.push({ t: "lost", b: killer ? killer.id : null, x: v.id, love: loved, at: steps.length, done: false });
+    }
+    if (v.partner != null) P[v.partner].partner = null;
+    v.al = null; v.wounds = 0;
+  }
+  // Probabilidad de que {A} gane a {B} en un enfrentamiento: nivel, y en casas también ejército.
+  const power = (p) => p.lv + 2 + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2; // rasgo; y el estado físico: herido, con hambre o con sed se pelea peor
+  const winChance = (a, b) => {
+    let sa = power(a), sb = power(b);
+    if (M.houses && a.g !== b.g) { sa += H[a.g].army / 12; sb += H[b.g].army / 12; }
+    return sa / (sa + sb);
+  };
+
+  // Elige los actores de una plantilla normal. {A} es siempre el primero de la cola.
+  function choose(t, pool) {
+    const a = pool[0];
+    if (t.n === 1) return [a];
+    const role = (i) => (t.by.includes(i) ? "K" : t.k.includes(i) ? "V" : "N");
+    const picked = [a];
+    let rest = pool.slice(1);
+    for (let i = 1; i < t.n; i++) {
+      let c = rest;
+      if (t.ally) c = c.filter((p) => (TEAMS && !M.houses ? sameSide(a, p) : allied(a, p)));
+      if (t.al === "form") c = c.filter((p) => !allied(a, p) && !(TEAMS && p.g === a.g) && R[a.id][p.id] > -40 && R[p.id][a.id] > -40);
+      if (t.diff) c = c.filter((p) => p.g !== a.g);
+      // Traición: a un aliado, a su pareja o a una casa aliada. En la Arena por equipos nunca a alguien de su distrito.
+      if (t.same) c = c.filter((p) => (allied(a, p) || a.partner === p.id || (TEAMS && HS.get(pk(a.g, p.g)) === "ally") || (M.houses && p.g === a.g) || (!TEAMS && a.al == null && p.g === a.g)) && !(TEAMS && !M.houses && p.g === a.g));
+      if (t.ally && t.k.length === 0) c = c.filter((p) => !has(p, "treacherous") || Math.random() < 0.7);
+      // Coherencia: quien se enfrenta a muerte no puede ser del mismo bando (salvo traición),
+      // y quien mata en equipo tiene que ser del mismo bando en casas.
+      if (!t.same && t.k.length) for (let j = 0; j < i; j++) {
+        if (role(j) !== "N" && role(i) !== "N" && role(j) !== role(i)) c = c.filter((p) => canFight(picked[j], p));
+        if (TEAMS && role(j) === "K" && role(i) === "K") c = c.filter((p) => sameSide(picked[j], p));
+      }
+      if (t.side) {
+        const need = t.side === "all" ? [...Array(i).keys()] : t.side.filter((pr) => pr.includes(i)).map((pr) => pr[0] === i ? pr[1] : pr[0]).filter((j) => j < i);
+        for (const j of need) c = c.filter((p) => sameSide(picked[j], p));
+        if (t.side !== "all" && t.side.some((pr) => pr.includes(i) && Math.max(...pr) > i)) c = c.filter((p) => rest.some((q) => q !== p && sameSide(p, q)));
+      }
+      if (!c.length) return null;
+      const ra = role(0), rb = role(i);
+      const score = (p) => {
+        let s = Math.random() * 0.6;
+        if (t.same || ra === "N" || rb === "N") return s + (t.al === "form" && cfg.rel ? R[a.id][p.id] / 40 : 0);
+        const friends = allied(a, p) || p.g === a.g;
+        const r = cfg.rel ? (R[a.id][p.id] + R[p.id][a.id]) / 80 : 0;
+        const hs = TEAMS ? ({ war: 1.6, ally: -1.6 }[X.hs(a, p)] || 0) : 0;
+        // rasgo: los afortunados y astutos salen menos como víctima; los agresivos, más como verdugo
+        const wv = rb === "V" ? cond(p) * 0.3 - (MAP && baseHere(p) ? 0.5 : 0) : 0;
+        const tr = wv + (rb === "V" ? -(has(p, "lucky") ? 0.7 : 0) - (has(p, "cunning") ? 0.4 : 0) - (has(p, "strong") ? 0.6 : 0) + (has(p, "clumsy") ? 0.4 : 0) + (has(p, "cowardly") ? 0.3 : 0)
+          : rb === "K" ? (has(p, "aggressive") ? 0.6 : 0) - (has(p, "cowardly") ? 0.6 : 0) - (has(p, "kind") ? 0.4 : 0) : 0);
+        return s + tr + (ra === rb ? (friends ? 1 : 0) + r - hs : (friends ? 0 : 1) - r + hs);
+      };
+      c = c.map((p) => [p, score(p)]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
+      picked.push(c[0]);
+      rest = rest.filter((p) => p !== c[0]);
+    }
+    return picked;
+  }
+  // Plantillas con req(): busca una combinación de actores que lo cumpla.
+  function chooseReq(t, pool) {
+    const a = pool[0];
+    let rest = shuffle(pool.slice(1));
+    if (t.pref) { const sg = t.pref === "high" ? 1 : -1; rest = rest.map((b) => [b, sg * (R[a.id][b.id] + R[b.id][a.id]) + Math.random() * 40]).sort((x, y) => y[1] - x[1]).map((x) => x[0]); }
+    if (t.n === 1) return t.req(X, a) ? [a] : null;
+    if (t.n === 2) { const b = rest.find((b) => t.req(X, a, b)); return b ? [a, b] : null; }
+    for (const b of rest) for (const c of rest) if (b !== c && t.req(X, a, b, c)) return [a, b, c];
+    return null;
+  }
+  const pickActors = (t, pool) => {
+    if (!t.req) return choose(t, pool);
+    const act = chooseReq(t, pool);
+    // Coherencia también para las plantillas con req(): nadie mata a su pareja ni a su propio bando sin ser traición.
+    if (act && t.k.length && !t.same) for (const i of t.by) for (const j of t.k) if (!canFight(act[i], act[j])) return null;
+    return act;
+  };
+  // rasgo: cuánto le "pega" a {A} cada plantilla
+  const traitMul = (a) => (t) => {
+    let m = 1;
+    if (t.love) m *= has(a, "romantic") ? 3 : 1;
+    if (t.pref === "high") m *= has(a, "kind") ? 2 : has(a, "aggressive") ? 0.5 : 1;
+    if (t.pref === "low") m *= has(a, "aggressive") ? 2.5 : has(a, "kind") ? 0.3 : 1;
+    if (t.same || t.kind === "betray") m *= has(a, "treacherous") ? 5 : has(a, "loyal") ? 0 : 1;
+    if (t.al === "break") m *= has(a, "treacherous") ? 3 : has(a, "loyal") ? 0 : 1;
+    if (t.steal || (t.need === "rope" && t.k.length)) m *= has(a, "cunning") ? 2.5 : 1;
+    if (t.k.length && t.k.includes(0) && !t.by.length) m *= (has(a, "clumsy") ? 2.5 : has(a, "lucky") ? 0.4 : 1) * (1 + cond(a) * 0.5);
+    if (t.needWound) m *= a.wounds;
+    if (t.k.length && t.by.includes(0)) m *= has(a, "aggressive") ? 1.6 : has(a, "cowardly") || has(a, "kind") ? 0.5 : 1;
+    if (t.xp && t.xp.length) m *= has(a, "wise") || has(a, "ambitious") ? 1.8 : 1;
+    if (t.kind === "war") m *= has(a, "ambitious") || has(a, "aggressive") ? 2.5 : has(a, "kind") ? 0.4 : 1;
+    if (t.kind === "ally" || t.kind === "peace") m *= has(a, "charismatic") ? 2.5 : 1;
+    if (t.kind === "sacrifice" || t.es.includes("se interpone")) m *= has(a, "loyal") ? 3 : has(a, "cowardly") ? 0.2 : 1;
+    return m;
+  };
+  const actorLethal = (a, l) => Math.min(0.95, l * (has(a, "aggressive") ? 1.3 : 1) * (has(a, "kind") || has(a, "cowardly") ? 0.75 : 1) * (1 + cond(a) * 0.12)); // rasgo y estado
+
+  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [] });
+  const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
+
+  // Eventos que salen de la memoria: llorar a alguien o vengarse (puede salir mal).
+  function memoryEvent(a, pool, lethal, ph, dead) {
+    if (!cfg.rel || !cfg.memory) return null;
+    const thr = has(a, "vengeful") ? -40 : has(a, "kind") ? -75 : -55; // rasgo
+    const grudge = pool.slice(1).filter((b) => R[a.id][b.id] <= thr && !(TEAMS && !M.houses && b.g === a.g)).sort((x, y) => R[a.id][x.id] - R[a.id][y.id])[0];
+    if (grudge && alive().length > 2 && Math.random() < Math.min(0.8, lethal * (has(a, "vengeful") ? 2 : has(a, "cowardly") ? 0.7 : 1.3))) {
+      const why = [...a.mem].reverse().find((m) => m.t === "lost" && m.b === grudge.id);
+      const wins = Math.random() < winChance(a, grudge) + 0.15;
+      const ev = cur = base([a, grudge], wins ? (why ? MT.revengeFor : MT.revenge) : MT.revengeFail);
+      ev.x = why ? why.x : null; ev.kind = "revenge";
+      if (allied(a, grudge)) { leave(a); ev.broke = true; }
+      if (wins) {
+        kill(grudge, a, ph, ev, dead); a.kills++;
+        a.mem.push({ t: "avenged", b: grudge.id, x: ev.x, at: steps.length, done: true });
+        if (why) why.done = true;
+      } else { kill(a, grudge, ph, ev, dead); grudge.kills++; }
+      return ev;
+    }
+    const lost = a.mem.find((m) => m.t === "lost" && !m.done && !m.mourned);
+    if (lost && Math.random() < 0.45) {
+      lost.mourned = true;
+      const ev = cur = base([a], lost.love ? MT.mournLove : MT.mournFriend);
+      ev.x = lost.x; ev.kind = "mourn";
+      a.mem.push({ t: "mourned", b: null, x: lost.x, at: steps.length, done: true });
+      return ev;
+    }
+    return null;
+  }
+  // Si todas las casas vivas son aliadas, la alianza se rompe: tiene que haber un ganador.
+  function forceRupture() {
+    const hs = aliveHouses();
+    if (!TEAMS || hs.length < 2) return;
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) if (HS.get(pk(hs[i], hs[j])) !== "ally") return;
+    const [ga, gb] = shuffle(hs).slice(0, 2);
+    const a = pick(alive().filter((p) => p.g === ga)), b = pick(alive().filter((p) => p.g === gb));
+    const ev = cur = base([a, b], M.ruptureText);
+    X.setHs(a, b, "war"); ev.kind = "war";
+    steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+  }
+
+  // Al empezar cada fase: las heridas sin tratar empeoran, el hambre y la sed suben,
+  // y quien está en estado crítico puede morir. Solo se cuentan los cambios importantes.
+  const SV = extra.surv || null;
+  function upkeep(ph, dead) {
+    if (!SV || (!cfg.survival && !MAP)) return;
+    const food = !!M.survival && cfg.survival, evs = [];
+    for (const p of shuffle(alive())) {
+      if (over()) break;
+      const say = (text, kind, pri) => evs.push({ p, text, kind, pri });
+      if (p.wounds > 0 && cfg.survival) {
+        const q = alive().filter((q) => q !== p && (!MAP || q.z === p.z) && q.inv.includes("medkit") && (sameSide(p, q) || R[q.id][p.id] >= 50))[0];
+        if (q && p.woundAge >= 1) { q.inv.splice(q.inv.indexOf("medkit"), 1); p.wounds--; p.woundAge = 0; X.add(p, q, 15); evs.push({ p: q, q: p, text: SV.shareMed, kind: "share", pri: 1 }); }
+      }
+      if (p.wounds > 0 && cfg.survival) {
+        p.woundAge++;
+        if (p.woundAge >= 3 && Math.random() < 0.3 + 0.15 * p.wounds) { p.wounds = Math.min(3, p.wounds + 1); p.woundAge = 1; say(SV.woundWorse, "worse", 2); }
+      }
+      if (food) {
+        const bio = MAP ? MAP.zones[p.z].bio : null, atBase = MAP && baseHere(p);
+        p.thirst += (p.inv.includes("water") ? 0.5 : 1) * (bio === "desert" ? 1.5 : 1) * (atBase ? 0.5 : 1);
+        p.hunger += 0.5 * (atBase ? 0.5 : 1);
+        if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
+        // Con cantimplora siempre se bebe a tiempo.
+        if (p.thirst >= 2 && p.inv.includes("water")) { p.thirst = 0; say(SV.drink, "drink", 0); }
+        if (p.hunger >= 2.5 && p.inv.includes("food")) { p.inv.splice(p.inv.indexOf("food"), 1); p.hunger = 0; say(SV.eat, "eat", 0); }
+        // Aliados, compañeros y amigos comparten lo que tienen (en el mapa, solo si están en la misma zona).
+        const near = (q) => q !== p && q.alive && (!MAP || q.z === p.z);
+        const helper = (item) => alive().filter((q) => near(q) && q.inv.includes(item) && (sameSide(p, q) || R[q.id][p.id] >= 50)).sort((x, y) => R[y.id][p.id] - R[x.id][p.id])[0];
+        if (p.thirst >= 2) { const q = helper("water"); if (q) { p.thirst = 0; X.add(p, q, 10); evs.push({ p: q, q: p, text: SV.shareWater, kind: "share", pri: 1 }); } }
+        if (p.hunger >= 2.5) { const q = helper("food"); if (q) { q.inv.splice(q.inv.indexOf("food"), 1); p.hunger = 0; q.hunger = Math.max(0, q.hunger - 1); X.add(p, q, 12); evs.push({ p: q, q: p, text: SV.shareFood, kind: "share", pri: 1 }); } }
+        if (p.thirst >= 3 && !p.warned.t) { p.warned.t = 1; say(SV.thirst, "worse", 1); }
+        if (p.hunger >= 3 && !p.warned.h) { p.warned.h = 1; say(SV.hunger, "worse", 1); }
+        if (p.thirst < 3) p.warned.t = 0;
+        if (p.hunger < 3) p.warned.h = 0;
+      }
+      // Fuera de la tormenta: daño o muerte.
+      if (MAP && !inStorm(p.z)) {
+        if (Math.random() < 0.3 + 0.1 * p.wounds) { say(SV.stormDie, "die", 3); continue; }
+        p.wounds = Math.min(3, p.wounds + 1); say(SV.stormHurt, "worse", 2);
+      }
+      const c = cond(p);
+      if (cfg.survival && c >= 3.5 && alive().length > 1 && Math.random() < 0.09 + (c - 3.5) * 0.1) {
+        const cause = p.wounds * 1.2 >= Math.max(p.thirst - 2, (p.hunger - 2) * 0.7) ? SV.dieWounds : p.thirst - 2 >= (p.hunger - 2) * 0.7 ? SV.dieThirst : SV.dieHunger;
+        say(cause, "die", 3);
+      }
+    }
+    // Las muertes siempre se cuentan; del resto, solo unos pocos para no saturar.
+    evs.sort((a, b) => b.pri - a.pri);
+    let shown = 0;
+    for (const e of evs) {
+      if (e.kind !== "die" && shown >= 4) continue;
+      if (e.kind === "die" && (over() || !e.p.alive || alive().length <= 1)) continue;
+      const ev = cur = base(e.q ? [e.p, e.q] : [e.p], e.text);
+      ev.kind = e.kind === "die" ? "starve" : e.kind === "worse" ? "worse" : "relief";
+      if (MAP) ev.z = e.p.z;
+      if (e.kind === "die") kill(e.p, null, ph, ev, dead);
+      steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+      cur = null; shown++;
+    }
+  }
+
+  // ---- mapa: la tormenta se cierra, la gente se mueve y pasan eventos globales ----
+  const sideKey = (p) => (TEAMS ? "g" + p.g : p.al != null ? "a" + p.al : "p" + p.id);
+  function moveAll() {
+    if (!MAP) return;
+    storm.r = Math.max(70, storm.r - storm.r0 * 0.075);
+    const groups = new Map();
+    for (const p of alive()) { const k = p.z + "|" + sideKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+    const moved = [];
+    for (const g of groups.values()) {
+      const z = g[0].z, nb = MAP.adj[z], c = { x: storm.cx, y: storm.cy };
+      let to = z;
+      if (!inStorm(z, 20)) to = nb.slice().sort((a, b) => dist(zc(a), c) - dist(zc(b), c))[0];
+      else if (!(baseHere(g[0]) && Math.random() < 0.75) && Math.random() < 0.55) {
+        const thirsty = g.some((p) => p.thirst >= 2 && !p.inv.includes("water")), hungry = g.some((p) => p.hunger >= 2);
+        const bold = g.some((p) => has(p, "aggressive"));
+        const opts = nb.filter((x) => inStorm(x, 10)).map((x) => {
+          const b = MAP.zones[x].bio; let w = 1;
+          if (thirsty && (b === "lake" || b === "swamp")) w *= 4;
+          if (hungry && (b === "forest" || b === "meadow")) w *= 2.5;
+          const people = alive().filter((q) => q.z === x).length;
+          w *= bold ? 1 + people : people > 3 ? 0.6 : 1;
+          return [x, w];
+        });
+        if (opts.length) { let tot = opts.reduce((s, o) => s + o[1], 0) * Math.random(); for (const [x, w] of opts) { tot -= w; if (tot <= 0) { to = x; break; } } }
+      }
+      if (to !== z) { g.forEach((p) => { p.z = to; }); moved.push([g, !inStorm(z, 20)]); }
+    }
+    // Se cuentan unos pocos movimientos para que la historia no se llene de viajes.
+    moved.sort((a, b) => Number(b[1]) - Number(a[1]) || b[0].length - a[0].length);
+    for (const [g, fled] of moved.slice(0, 3)) {
+      const ev = cur = base(g.slice(0, 4), fled ? M.travelText.flee : g.length > 1 ? M.travelText.group : M.travelText.solo);
+      ev.kind = "travel"; ev.z = g[0].z;
+      steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+      cur = null;
+    }
+  }
+  function globalEvent(ph, dead, r) {
+    if (!MAP || !M.globals || r < 2 || Math.random() > 0.3 + r * 0.02) return;
+    const occupied = [...new Set(alive().map((p) => p.z))];
+    const g = weighted(M.globals.filter((x) => !x.needPeople || occupied.length))[0];
+    if (!g) return;
+    const z = g.anywhere ? ri(MAP.zones.length) : pick(g.needPeople ? occupied : MAP.zones.map((_, i) => i).filter((i) => inStorm(i)));
+    const here = alive().filter((p) => p.z === z);
+    const ev = cur = base(g.all ? [] : here.slice(0, 6), g.t);
+    ev.kind = "global"; ev.z = z; ev.gid = g.id;
+    g.fx({ X, z, here, all: alive(), kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
+    steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+    cur = null;
+  }
+
+  let r = 0, firstPhase = true;
+  const pending = [];
+  while (!over() && r < 60) {
+    r++;
+    for (const ph of M.phases(r, alive().length)) {
+      if (over()) break;
+      steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
+      forceRupture();
+      const dead = [];
+      if (!firstPhase) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); }
+      firstPhase = false;
+      const lethal = Math.min(0.92, (ph.l + (r - 1) * M.ramp) * lethalMul);
+      let pool = shuffle(alive());
+      while (pool.length && !over()) {
+        const a = pool[0], nAlive = alive().length;
+        // En el mapa solo pueden interactuar quienes comparten zona.
+        const near = MAP ? pool.filter((p) => p.z === a.z) : pool;
+        let ev = memoryEvent(a, near, lethal, ph, dead), act = null;
+        if (ev) { pool = pool.filter((p) => !ev.ids.includes(p.id)); if (MAP) ev.z = a.z; }
+        else {
+          const before = new Map();
+          let t = null;
+          // 1) evento de relaciones, según el nivel de drama
+          if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1)) {
+            const fits = (t) => t.n <= near.length && t.k.length < nAlive;
+            for (const c of weighted(relPool.filter(fits), traitMul(a))) { act = chooseReq(c, near); if (act) { t = c; break; } }
+          }
+          // 2) evento propio del universo
+          if (!t) {
+            const bio = MAP ? MAP.zones[a.z].bio : null;
+            const fits = (t) => t.ph.includes(ph.id) && t.n <= near.length && t.k.length < nAlive && (!t.bio || t.bio.includes(bio)) &&
+              (!t.need || a.inv.includes(t.need)) && (!t.needWound || a.wounds > 0) && (!(t.al === "break" || t.ally) || a.al != null || (t.ally && TEAMS && !M.houses));
+            const fatal = Math.random() < actorLethal(a, lethal);
+            let cands = weighted(M.T.filter((t) => fits(t) && (t.k.length > 0) === fatal), traitMul(a));
+            if (!cands.length) cands = weighted(M.T.filter(fits), traitMul(a));
+            for (const c of cands) { act = pickActors(c, near); if (act) { t = c; break; } }
+          }
+          if (!t) { pool.shift(); continue; }
+          pool = pool.filter((p) => !act.includes(p));
+          // Duelos: si {B} es más fuerte, puede darle la vuelta (salvo que dependa de un objeto de {A}).
+          if (act.length === 2 && t.k.length === 1 && t.k[0] === 1 && t.by[0] === 0 && !t.need && !t.same) {
+            const pA = t.contest ? t.contest(X, act[0], act[1]) : winChance(act[0], act[1]) + 0.12;
+            if (Math.random() > pA) act.reverse();
+          }
+          // rasgo: afortunados y astutos a veces se libran de una muerte segura
+          if (ESC && t.k.length === 1 && !t.rel) {
+            const v = act[t.k[0]], k = t.by.length ? act[t.by[0]] : null;
+            const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0);
+            if (p && Math.random() < p) {
+              const esc = k ? [k, v] : [v];
+              ev = cur = base(esc, k ? ESC.attack : ESC.alone);
+              ev.kind = "escape"; ev.trait = [v.id, has(v, "lucky") ? "lucky" : "cunning"]; if (MAP) ev.z = v.z;
+              if (k && cfg.rel) { X.add(v, k, -45); X.mem(v, "attacked", { b: k }); }
+              steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+              cur = null;
+              continue;
+            }
+          }
+          for (const [x, y] of pairs(act)) before.set(x.id + "-" + y.id, status(x, y));
+
+          ev = cur = base(act, t);
+          ev.kind = t.kind;
+          if (MAP) ev.z = a.z;
+          const A = act[0];
+          for (const it of t.get) { const item = it === "pack" ? pick(M.pack) : it; if (give(A, item)) ev.got.push(item); }
+          if (t.use && t.need) A.inv.splice(A.inv.indexOf(t.need), 1);
+          if (t.steal) { const b = act[1]; for (const it of b.inv.splice(0)) if (give(A, it)) ev.stolen.push(it); if (cfg.rel) { X.add(b, A, -40); X.mem(b, "robbed", { b: A }); } }
+          if (t.hurt && cfg.rel) { X.add(act[1], A, -55); X.mem(act[1], "attacked", { b: A }); }
+          if (t.al === "form") ev.al = join(act);
+          if (t.al === "break") { leave(A); ev.broke = true; }
+          for (const i of t.xp || []) X.lv(act[i], 1);
+          for (const i of t.wound || []) { const p = act[i]; p.wounds = Math.min(3, p.wounds + 1); if (p.wounds > 1) p.woundAge = Math.max(p.woundAge, 1); }
+          for (const i of t.heal || []) { const p = act[i]; p.wounds = Math.max(0, p.wounds - 1); p.woundAge = 0; }
+          for (const i of t.eat || []) act[i].hunger = 0;
+          for (const i of t.drink || []) act[i].thirst = 0;
+          if (t.fx) t.fx(X, act[0], act[1], act[2], ev);
+          const killer = t.by.length ? act[t.by[0]] : null;
+          for (const i of t.k) {
+            const v = act[i];
+            if (t.same && killer && cfg.rel) for (const p of alive()) if (p !== killer && (R[p.id][v.id] >= 50 || p.partner === v.id)) X.mem(p, "betrayed", { b: killer });
+            kill(v, killer, ph, ev, dead);
+          }
+          for (const i of t.by) act[i].kills += t.k.length;
+          // Quien mata en equipo queda aliado (en la Arena): la historia no los olvida.
+          if (!M.houses && t.by.length > 1 && !t.al) {
+            const team = t.by.map((i) => act[i]).filter((p) => p.alive);
+            if (TEAMS) team.splice(0, team.length, ...team.filter((p, i, arr) => arr.findIndex((q) => q.g === p.g) === i)); // compañeros de equipo no necesitan alianza
+            if (team.length > 1 && !team.every((p) => allied(p, team[0]))) ev.al = join(team);
+          }
+          if (t.same && t.k.length && killer) { leave(killer); ev.broke = true; ev.kind = "betray"; }
+          if (cfg.rel) for (const [x, y] of pairs(act)) {
+            if (!x.alive || !y.alive) continue;
+            const was = before.get(x.id + "-" + y.id), now = status(x, y);
+            if (was !== now) ev.rel.push([x.id, y.id, now || (was === "couple" ? "split" : "neutral")]);
+          }
+        }
+        steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+        cur = null;
+      }
+      pending.push(...dead);
+      if (ph.recap || over()) {
+        const s = snap(), left = alive().length;
+        steps.push({ type: "recap", t: M.recap, ids: pending.slice(), left, s });
+        for (const id of pending) steps.push({ type: "fallen", id, left, s });
+        pending.length = 0;
+      }
+    }
+  }
+  const surv = alive().sort((a, b) => b.kills - a.kills || b.lv - a.lv);
+  const rank = [...surv, ...order.slice().reverse().map((id) => P[id])];
+  steps.push({ type: "win", w: surv[0].id, left: surv.length, s: snap() });
+  return { mode: M.id, size, cfg, P, steps, rank, houses: !!M.houses, teams: TEAMS, map: MAP };
+}

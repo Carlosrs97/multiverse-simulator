@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>Multiverse Simulator</title>
+<meta name="claude:search" content="Multiverse Simulator is a browser story simulator: add your friends as cards with names and photos, group them into districts or noble houses, and watch an automatic survival story play out one event at a time with small animations and sound effects. The Arena mode tracks each participant's gear and alliances in a side roster; War of Houses is a medieval struggle of houses for a throne. Dark cinematic look with ember or crimson accents, in Spanish and English. Similar to battle royale and hunger-games style simulators.">
+<meta name="description" content="Simulador de historias: mete a tus amigos en una arena o en una guerra de casas y mira quién sobrevive. Story simulator: drop your friends into an arena or a war of houses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-mode="arena">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-knife" viewBox="0 0 24 24"><path d="M4 20l9-9M13 11l6-7c1 3 0 6-3 9z"/></symbol>
+  <symbol id="i-spear" viewBox="0 0 24 24"><path d="M3 21L16 8M14 4l6 0 0 6-4-2-2-4z"/></symbol>
+  <symbol id="i-bow" viewBox="0 0 24 24"><path d="M5 3c9 2 14 7 16 16M5 3l16 16M4 12l8 0"/></symbol>
+  <symbol id="i-medkit" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M12 10v7M8.5 13.5h7"/></symbol>
+  <symbol id="i-water" viewBox="0 0 24 24"><path d="M10 3h4v3M7 9a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M7 13h10"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M12 7c-4-3-8 0-8 5 0 5 4 9 8 8 4 1 8-3 8-8 0-5-4-8-8-5z"/><path d="M12 7c0-2 1-4 3-4"/></symbol>
+  <symbol id="i-rope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><path d="M12 4c3 2 3 14 0 16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8zM19 4v16"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path d="M4 4l8 8-8 8M12 4l8 8-8 8"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.3 2.6 3.5 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-broken" viewBox="0 0 24 24"><path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3M15 9l2-2a3 3 0 0 1 4 4l-3 3M8 3v3M3 8h3M16 21v-3M21 16h-3"/></symbol>
+  <symbol id="i-gm" viewBox="0 0 24 24"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L20 4M15 4h5v5"/></symbol>
+  <symbol id="i-gf" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 15v7M9 19h6"/></symbol>
+  <symbol id="i-gx" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" fill="currentColor"/></symbol>
+  <symbol id="i-heartbreak" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/><path d="M12 6.5l-2 4 3 2-2 4"/></symbol>
+  <symbol id="i-grudge" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14 4h6v6L9 21l-6-6zM5 13l6 6M3 21l3-3"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 3h11a2 2 0 0 1 2 2v2h-4M7 3a2 2 0 0 0-2 2v12a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3V9M7 3a2 2 0 0 1 2 2v12a3 3 0 0 1-3 3M10 9h6M10 13h6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></symbol>
+  <symbol id="i-base" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 9.5V20h14V9.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+</svg>
+
+<header class="top"><div class="wrap">
+  <button class="logo disp" id="home" type="button">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lg" cx="50%" cy="45%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="var(--acc2)"/><stop offset="1" stop-color="var(--acc)"/></radialGradient></defs><g class="orb"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--acc)" stroke-width="3"/><ellipse cx="20" cy="20" rx="17" ry="7" fill="none" stroke="var(--acc2)" stroke-width="2" transform="rotate(-30 20 20)"/></g><circle cx="20" cy="20" r="7" fill="url(#lg)"/></svg>
+    Multiverse Simulator
+  </button>
+  <div class="tools">
+    <button class="iconbtn" type="button" id="snd"><svg class="ico"><use href="#i-snd"/></svg></button>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button type="button" data-lang="es" aria-pressed="true">ES</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</div></header>
+
+<main id="setup" class="wrap">
+  <section class="hero">
+    <div>
+      <h1 data-i="tag">Mete a tus amigos en otro universo y mira quién sobrevive.</h1>
+      <p data-i="sub">Elige un universo, añade a la gente y deja que la historia se escriba sola, evento a evento, hasta que solo quede uno.</p>
+    </div>
+    <svg class="portal" viewBox="0 0 400 400" aria-hidden="true">
+      <defs>
+        <radialGradient id="pc" cx="50%" cy="50%"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="var(--acc2)"/><stop offset=".7" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></radialGradient>
+        <linearGradient id="pr" x1="0" x2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient>
+      </defs>
+      <circle class="core" cx="200" cy="200" r="120" fill="url(#pc)" opacity=".9"/>
+      <g class="ring"><circle cx="200" cy="200" r="160" fill="none" stroke="url(#pr)" stroke-width="3" stroke-dasharray="2 14"/><circle cx="200" cy="40" r="9" fill="var(--acc2)"/><circle cx="360" cy="200" r="6" fill="var(--acc)"/></g>
+      <g class="ring r2"><ellipse cx="200" cy="200" rx="185" ry="70" fill="none" stroke="var(--acc2)" stroke-width="2" opacity=".7" transform="rotate(-25 200 200)"/><circle cx="35" cy="170" r="7" fill="#fff" opacity=".8"/></g>
+      <g fill="#0b0d12" opacity=".85">
+        <circle cx="168" cy="186" r="15"/><path d="M146 236c2-22 12-32 22-32s20 10 22 32z"/>
+        <circle cx="232" cy="186" r="15"/><path d="M210 236c2-22 12-32 22-32s20 10 22 32z"/>
+        <circle cx="200" cy="206" r="18"/><path d="M174 266c2-26 14-38 26-38s24 12 26 38z"/>
+      </g>
+    </svg>
+  </section>
+
+  <div class="step"><span>1</span><h2 data-i="step1">Elige universo</h2></div>
+  <div class="modes" role="radiogroup" id="modes"></div>
+
+  <div class="step"><span>2</span><h2 data-i="step2">Participantes</h2></div>
+  <section class="board">
+    <div class="bar">
+      <label id="sizeLbl"></label>
+      <div class="seg" id="sizes" role="group" aria-labelledby="sizeLbl"></div>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="presetBtn"><svg class="ico"><use href="#i-save"/></svg><span data-i="presets">Guardar / Cargar</span></button>
+      <button class="btn" type="button" id="cfgBtn"><svg class="ico"><use href="#i-gear"/></svg><span data-i="settings">Ajustes</span></button>
+      <button class="btn" type="button" id="sample"><span data-i="sample">Ejemplos</span></button>
+      <button class="btn" type="button" id="shuffle"><svg class="ico"><use href="#i-shuffle"/></svg><span data-i="shuffle">Mezclar</span></button>
+      <button class="btn" type="button" id="clear"><span data-i="clear">Vaciar</span></button>
+    </div>
+    <details class="paste">
+      <summary><svg class="ico"><use href="#i-plus"/></svg><span data-i="paste">Pegar una lista</span></summary>
+      <label class="sr" for="pasteBox" data-i="pasteHint">Un nombre por línea</label>
+      <textarea id="pasteBox" spellcheck="false"></textarea>
+      <button class="btn" type="button" id="pasteAdd" data-i="pasteAdd">Añadir a la lista</button>
+    </details>
+    <div class="groups" id="groups"></div>
+    <input type="file" id="photo" accept="image/*" hidden>
+  </section>
+</main>
+<div class="modal" id="cfg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+    <div class="sheethead"><h2 id="cfgTitle" data-i="cfgTitle">Ajustes de la partida</h2><button class="iconbtn" type="button" id="cfgClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div id="cfgBody"></div>
+    <div class="sheetfoot"><button class="btn main" type="button" id="cfgDone" data-i="done">Listo</button></div>
+  </div>
+</div>
+<div class="modal" id="prSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <div class="sheethead"><h2 id="prTitle" data-i="presetsTitle">Partidas guardadas</h2><button class="iconbtn" type="button" id="prClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <form class="prsave" id="prForm">
+      <label for="prName" data-i="prNameLbl">Guardar la configuración actual como</label>
+      <div class="row"><input id="prName" maxlength="40" autocomplete="off"><button class="btn main" type="submit"><svg class="ico"><use href="#i-save"/></svg><span data-i="save">Guardar</span></button></div>
+      <small id="prMsg" class="prmsg"></small>
+    </form>
+    <div id="prList"></div>
+    <details class="prshare">
+      <summary data-i="prShare">Compartir con otra persona</summary>
+      <p data-i="prShareHint">Copia el código de tu configuración actual y mándalo. Quien lo reciba lo pega aquí y pulsa Importar.</p>
+      <div class="row"><button class="btn" type="button" id="prCopy"><svg class="ico"><use href="#i-copy"/></svg><span data-i="prCopy">Copiar código</span></button><span class="toast" id="prToast"></span></div>
+      <label class="sr" for="prPaste" data-i="prPasteLbl">Código de configuración</label>
+      <textarea id="prPaste" spellcheck="false"></textarea>
+      <button class="btn" type="button" id="prImport" data-i="prImport">Importar</button>
+    </details>
+  </div>
+</div>
+<div class="modal" id="trSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="trTitle">
+    <div class="sheethead"><h2 id="trTitle"></h2><button class="iconbtn" type="button" id="trClose"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div id="trBody"></div>
+    <div class="sheetfoot"><button class="btn" type="button" id="trRandomBtn" data-i="trRandom">Rasgos al azar</button><button class="btn main" type="button" id="trDone" data-i="done">Listo</button></div>
+  </div>
+</div>
+<div class="startbar" id="startbar"><div class="wrap">
+  <span class="count" id="count"></span>
+  <p data-i="age">Ficción hecha por fans, sin relación con ninguna saga oficial.</p>
+  <button class="btn main big" type="button" id="start" data-i="start">Empezar simulación</button>
+</div></div>
+
+<main id="play" class="wrap" hidden>
+  <div class="stage">
+    <section>
+      <div class="phead">
+        <span class="k" id="pMode"></span>
+        <h2 id="pTitle"></h2>
+        <span class="left" id="pLeft"></span>
+      </div>
+      <p class="brief" id="pBrief" hidden></p>
+      <div class="mapbox" id="mapBox" hidden></div>
+      <div id="feed" aria-live="polite"></div>
+    </section>
+    <aside class="side" id="side" aria-label="Participantes">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="people" data-i="tabPeople">Participantes</button>
+        <button type="button" role="tab" data-tab="rel" data-i="tabRel">Relaciones</button>
+        <button class="iconbtn close" type="button" id="sideClose"><svg class="ico"><use href="#i-x"/></svg></button>
+      </div>
+      <p class="sidehint"><small id="rLeft"></small> · <span data-i="memHint">Toca a alguien para ver sus recuerdos.</span></p>
+      <div id="sideBody"></div>
+    </aside>
+  </div>
+</main>
+<nav class="ctrl" id="ctrl" hidden><div class="wrap">
+  <button class="btn" type="button" id="restart" aria-label="Nueva partida"><svg class="ico"><use href="#i-home"/></svg><span class="lbl" data-i="restart">Nueva partida</span></button>
+  <button class="btn" type="button" id="rosterBtn" aria-label="Participantes"><svg class="ico"><use href="#i-users"/></svg><span class="lbl" data-i="roster">Participantes</span></button>
+  <span class="toast" id="toast"></span>
+  <span class="grow"></span>
+  <button class="btn" type="button" id="toEnd" aria-label="Ir al final"><svg class="ico"><use href="#i-end"/></svg><span class="lbl" data-i="toEnd">Ir al final</span></button>
+  <button class="btn" type="button" id="skip" aria-label="Saltar fase"><svg class="ico"><use href="#i-next"/></svg><span class="lbl" data-i="skip">Saltar fase</span></button>
+  <button class="btn" type="button" id="auto"><svg class="ico"><use href="#i-play"/></svg><span data-i="auto">Auto</span></button>
+  <button class="btn main" type="button" id="next"><span data-i="next">Siguiente</span></button>
+  <button class="btn" type="button" id="again" hidden aria-label="Repetir reparto"><svg class="ico"><use href="#i-shuffle"/></svg><span class="lbl" data-i="again">Repetir reparto</span></button>
+  <button class="btn main" type="button" id="copy" hidden><svg class="ico"><use href="#i-copy"/></svg><span data-i="copy">Copiar historia</span></button>
+</div></nav>
+
+<footer><div class="wrap">
+  <p data-i="age"></p>
+  <p data-i="ai"></p>
+  <p data-i="legal"></p>
+</div></footer>
+
+<script type="module" src="js/app.js"></script>
+<div class="tip" id="tip" hidden></div>
+</body>
+</html>

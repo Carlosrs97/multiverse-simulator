@@ -1,0 +1,751 @@
+// Interfaz: editor de participantes, ajustes y reproductor de la partida.
+import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
+import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./modes/index.js";
+import { UI } from "./i18n.js";
+import { sfx, setMuted } from "./audio.js";
+import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
+
+const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
+const sampleCast = () => SAMPLE.map(([name, gender]) => ({ name, gender, img: null, traits: [] }));
+const ALLY_COLORS = ["#4fb0ff","#7ed46b","#c78bff","#ffd23f","#ff7ab6","#4ee0c8","#ff9f43","#a3b1ff"];
+const GLOBAL_ICON = { meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
+const HOUSE_STYLE = { war: ["#ff4b3a", "sword"], ally: ["#5fd38a", "link"], none: ["#9fc3ff", "scroll"] };
+const STAT_STYLE = { army: ["#ff8a5c", "sword"], wealth: ["#ffd23f", "coin"], diplo: ["#9fc3ff", "scroll"] };
+const REL_STYLE = { couple: ["#ff5fa2", "heart"], friend: ["#5fd38a", "users"], enemy: ["#ff4b3a", "grudge"], split: ["#c78bff", "heartbreak"], neutral: ["#98a2b6", "link"] };
+const GENDERS = ["m", "f", "x"];
+const MAX = 48;
+// Concordancia de género para las fichas {A:o}, {A:their}…
+const G = {
+  es: { o: { m: "o", f: "a", x: "e" }, el: { m: "él", f: "ella", x: "elle" } },
+  en: { their: { m: "his", f: "her", x: "their" }, them: { m: "him", f: "her", x: "them" }, they: { m: "he", f: "she", x: "they" }, themselves: { m: "himself", f: "herself", x: "themselves" } }
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icon = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
+
+/* ---------- estado guardado ---------- */
+const KEY = "mvs2";
+const S = Object.assign(
+  { lang: "es", mode: "arena", sound: true, cast: sampleCast(), sizes: {}, houses: [], cfg: {} },
+  (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })()
+);
+if (!MODES[S.mode]) S.mode = "arena";
+S.cfg = { ...DEFAULT_CFG, ...S.cfg, links: (S.cfg && S.cfg.links) || [] };
+S.cast.forEach((p) => { if (!GENDERS.includes(p.gender)) p.gender = "x"; if (!Array.isArray(p.traits)) p.traits = []; });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sin espacio: se sigue sin guardar */ } };
+const tx = (k, ...a) => { const v = UI[S.lang][k]; return typeof v === "function" ? v(...a) : v; };
+const M = () => MODES[S.mode];
+const size = () => S.sizes[S.mode] || M().defSize;
+setMuted(!S.sound);
+
+/* ---------- avatares y textos ---------- */
+const hue = (s) => { let h = 0; for (const c of s || "?") h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = (s) => (s || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+function av(p, { dead = false, al = null } = {}) {
+  const bg = p.img ? `background-image:url('${p.img}')` : `background-color:hsl(${hue(p.name)} 55% 38%)`;
+  const ring = al != null ? ` ring" style="--al:${ALLY_COLORS[al % 8]};${bg}` : `" style="${bg}`;
+  return `<span class="av${dead ? " dead" : ""}${ring}" title="${esc(p.name)}" aria-hidden="true">${p.img ? "" : esc(initials(p.name))}</span>`;
+}
+const sigil = (g) => `<span class="sigil" style="background:hsl(${(g * 47 + (S.mode === "casas" ? 340 : 20)) % 360} 55% 38%)">${g + 1}</span>`;
+const groupName = (g, houses = S.houses) => M().groupName(g, houses)[S.lang];
+// Rellena {A}…{D}, {X}, {hA} y las fichas de género.
+function fillText(str, who, house) {
+  return esc(str).replace(/\{(h?)([A-DX])(?::(\w+))?\}/g, (m, h, l, form) => {
+    const p = who[l]; if (!p) return "";
+    if (form) return (G[S.lang][form] || {})[p.gender] ?? "";
+    if (h) return `<span class="hs">${esc(house(p))}</span>`;
+    return `<span class="nm">${esc(p.name)}</span>`;
+  });
+}
+const plain = (h) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+
+const traitChips = (ids, cls = "") => ids.map((t) => TRAITS[t] ? `<span class="trc ${cls}" style="--tc:${TRAITS[t].c}" title="${esc(TRAITS[t].d[S.lang])}">${esc(TRAITS[t].n[S.lang])}</span>` : "").join("");
+
+// Estado físico: un chip con el estado general y otros pequeños con la causa.
+const HEALTH = [[1, "ok", "#5fd38a"], [2, "hurt", "#ffd23f"], [3.5, "bad", "#ff9f43"], [99, "crit", "#ff4b3a"]];
+function healthHTML(p, t) {
+  const [, , , , , , wounds, hunger, thirst, c] = t;
+  const [, key, col] = HEALTH.find(([max]) => c < max);
+  const lab = (k) => fillText(tx("health")[k], { A: p }, () => "");
+  const bits = [];
+  if (wounds) bits.push(`<span class="hb" style="--hc:#ff7a6b" title="${esc(plain(lab("wounds")))}">${icon("medkit")}${wounds}</span>`);
+  if (hunger >= 2) bits.push(`<span class="hb" style="--hc:#7ed46b" title="${esc(plain(lab("hunger")))}">${icon("food")}${hunger}</span>`);
+  if (thirst >= 2) bits.push(`<span class="hb" style="--hc:#4fb0ff" title="${esc(plain(lab("thirst")))}">${icon("water")}${thirst}</span>`);
+  if (key === "ok" && !bits.length) return "";
+  return `<span class="hs-chip" style="--hc:${col}">${lab(key)}</span>${bits.join("")}`;
+}
+
+/* ================= PORTADA ================= */
+const ICONS = {
+  arena: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#2a1410"/><path d="M32 9c6 10 15 14 15 27a15 15 0 0 1-30 0c0-8 5-11 7-17 2 5 4 7 7 8-1-7-2-11 1-18z" fill="#ff5a2c"/><path d="M32 30c3 5 7 7 7 12a7 7 0 0 1-14 0c0-4 3-6 4-9 1 2 2 3 3 3z" fill="#ffc247"/></svg>',
+  mapa: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0d2826"/><path d="M14 20l12-5 12 5 12-5v29l-12 5-12-5-12 5z" fill="#1d4f48" stroke="#17c9b4" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 15v29M38 20v29" stroke="#17c9b4" stroke-width="2"/><circle cx="32" cy="32" r="14" fill="none" stroke="#c78bff" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="31" cy="30" r="3.5" fill="#ffd83d"/></svg>',
+  casas: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#2a0f16"/><path d="M14 42l-2-20 11 9 9-15 9 15 11-9-2 20z" fill="#d8344d"/><rect x="14" y="44" width="36" height="6" rx="2" fill="#e3c88f"/><circle cx="32" cy="16" r="3" fill="#e3c88f"/></svg>'
+};
+function renderModes() {
+  $("modes").innerHTML = Object.values(MODES).map((m) =>
+    `<button type="button" class="mode" role="radio" aria-checked="${m.id === S.mode}" data-m="${m.id}" style="--c:${m.color}">${ICONS[m.id] || ""}<b>${m.name[S.lang]}${m.experimental ? ` <em class="exp">${esc(tx("experimental"))}</em>` : ""}</b><span>${m.desc[S.lang]}</span></button>`).join("");
+}
+function renderSizes() {
+  $("sizeLbl").textContent = M().sizeLabel[S.lang];
+  $("sizes").innerHTML = M().sizes.map((n) => `<button type="button" data-size="${n}" aria-pressed="${n === size()}">${n}</button>`).join("");
+}
+function slotHTML(p, i) {
+  const gl = tx("gender")[p.gender];
+  return `<div class="slot">
+    <button type="button" class="avbtn" data-photo="${i}" aria-label="${esc(tx("photo"))}">${av(p)}<span class="cam">${icon("cam")}</span></button>
+    <div class="sf">
+      <input data-name="${i}" value="${esc(p.name)}" placeholder="${esc(tx("namePh"))}" maxlength="24" aria-label="${esc(tx("namePh"))} ${i + 1}">
+      ${S.cfg.traits ? `<button type="button" class="trbtn" data-traits="${i}" aria-label="${esc(tx("trTitle", p.name || "?"))}">${p.traits.length ? traitChips(p.traits) : `<span class="trc rnd">${esc(tx("trRandom"))}</span>`}</button>` : ""}
+    </div>
+    <button type="button" class="gbtn g-${p.gender}" data-gender="${i}" title="${esc(gl)}" aria-label="${esc(tx("genderLbl"))}: ${esc(gl)}">${icon("g" + p.gender)}</button>
+    <button type="button" class="x" data-del="${i}" aria-label="${esc(tx("remove"))}">${icon("x")}</button>
+  </div>`;
+}
+function renderGroups(focusIdx = null) {
+  const n = size(), cast = S.cast, gCount = Math.max(1, Math.ceil(cast.length / n));
+  const lastFull = cast.length > 0 && cast.length % n === 0;
+  const add = cast.length < MAX ? `<button type="button" class="addslot" data-add>${icon("plus")}${esc(tx("addHere"))}</button>` : "";
+  const total = lastFull && cast.length < MAX ? gCount + 1 : gCount;
+  let html = "";
+  for (let g = 0; g < total; g++) {
+    const members = cast.slice(g * n, g * n + n);
+    const head = S.mode === "casas"
+      ? `${sigil(g)}<input data-house="${g}" value="${esc(S.houses[g] || groupName(g).replace(/^(Casa|House) /, ""))}" maxlength="18" aria-label="${esc(groupName(g))}">`
+      : `${sigil(g)}<b>${esc(groupName(g))}</b>`;
+    html += `<div class="group"><div class="ghead">${head}</div><div class="slots">${members.map((p, j) => slotHTML(p, g * n + j)).join("")}${g === total - 1 ? add : ""}</div></div>`;
+  }
+  $("groups").innerHTML = html;
+  if (focusIdx != null) $("groups").querySelector(`[data-name="${focusIdx}"]`)?.focus();
+  updateCount();
+}
+function named() { return S.cast.filter((p) => p.name.trim()).map((p) => ({ name: p.name.trim(), img: p.img, gender: p.gender, traits: p.traits || [] })); }
+function problem() {
+  const c = named();
+  if (c.length > MAX) return tx("tooMany");
+  if (c.length < 2) return tx("needMore");
+  if ((M().minGroups || 1) > Math.ceil(c.length / size())) return tx("needGroups");
+  return null;
+}
+function updateCount() {
+  const pr = problem();
+  $("count").textContent = pr || tx("count", named().length);
+  $("count").classList.toggle("bad", !!pr);
+  $("start").disabled = !!pr;
+}
+function addPerson(name = "", at = S.cast.length) {
+  if (S.cast.length >= MAX) return;
+  S.cast.splice(at, 0, { name, img: null, gender: "x", traits: [] }); save(); renderGroups(at);
+}
+let photoTarget = null;
+async function loadPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const c = document.createElement("canvas"); c.width = c.height = 96;
+    const s = Math.min(img.width, img.height);
+    c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 96, 96);
+    return c.toDataURL("image/jpeg", 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ================= AJUSTES ================= */
+const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-cfg="${key}" data-v="${v}" aria-pressed="${String(S.cfg[key]) === String(v)}">${esc(l)}</button>`).join("")}</div>`;
+function renderCfg() {
+  const c = tx("cfgOpt"), names = named().map((p) => p.name);
+  const opt = (sel) => names.map((n) => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const links = S.cfg.links.filter((l) => names.includes(l.a) && names.includes(l.b));
+  $("cfgBody").innerHTML = `
+    <div class="cfgrow"><div><b>${esc(tx("cfgSurv"))}</b><small>${esc(tx("cfgSurvHint"))}</small></div>${seg("survival", [[true, c.on], [false, c.off]])}</div>
+    <div class="cfgrow"><div><b>${esc(tx("cfgTraits"))}</b><small>${esc(tx("cfgTraitsHint"))}</small></div>${seg("traits", [[true, c.on], [false, c.off]])}</div>
+    <div class="cfgrow"><div><b>${esc(tx("cfgRel"))}</b><small>${esc(tx("cfgRelHint"))}</small></div>${seg("rel", [[true, c.on], [false, c.off]])}</div>
+    <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgMemory"))}</b><small>${esc(tx("cfgMemoryHint"))}</small></div>${seg("memory", [[true, c.on], [false, c.off]])}</div>
+    <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgRomance"))}</b><small>${esc(tx("cfgRomanceHint"))}</small></div>${seg("romance", [["off", c.off], ["mixed", c.mixed], ["free", c.free]])}</div>
+    <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgDrama"))}</b><small>${esc(tx("cfgDramaHint"))}</small></div>${seg("drama", [["low", c.low], ["mid", c.mid], ["high", c.high]])}</div>
+    <div class="cfgrow"><div><b>${esc(tx("cfgLethal"))}</b><small>${esc(tx("cfgLethalHint"))}</small></div>${seg("lethal", [["low", c.low], ["normal", c.normal], ["high", c.high]])}</div>
+    <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgStart"))}</b><small>${esc(tx("cfgStartHint"))}</small></div>${seg("start", [["none", c.strangers], ["group", c.group], ["random", c.random]])}</div>
+    <div class="cfglinks${S.cfg.rel ? "" : " off"}">
+      <b>${esc(tx("cfgLinks"))}</b><small>${esc(tx("cfgLinksHint"))}</small>
+      <ul>${links.length ? links.map((l) => {
+        const [col, ic] = REL_STYLE[{ couple: "couple", friends: "friend", family: "friend", rivals: "enemy" }[l.type]];
+        return `<li><span class="nm">${esc(l.a)}</span><span class="lt" style="color:${col}">${icon(ic)}${esc(tx("linkTypes")[l.type])}</span><span class="nm">${esc(l.b)}</span><button type="button" class="x" data-unlink="${S.cfg.links.indexOf(l)}" aria-label="${esc(tx("remove"))}">${icon("x")}</button></li>`;
+      }).join("") : `<li class="none">${esc(tx("noLinks"))}</li>`}</ul>
+      ${names.length >= 2 ? `<div class="linkform">
+        <select id="lkA" aria-label="A">${opt(names[0])}</select>
+        <select id="lkT" aria-label="${esc(tx("cfgLinks"))}">${Object.entries(tx("linkTypes")).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+        <select id="lkB" aria-label="B">${opt(names[1])}</select>
+        <button type="button" class="btn" id="lkAdd">${icon("plus")}${esc(tx("addHere"))}</button>
+      </div>` : ""}
+    </div>`;
+}
+function openCfg() { renderCfg(); $("cfg").hidden = false; document.body.style.overflow = "hidden"; $("cfgClose").focus(); }
+function closeCfg() { $("cfg").hidden = true; document.body.style.overflow = ""; $("cfgBtn").focus(); renderGroups(); }
+
+/* ---------- partidas guardadas ---------- */
+const PKEY = "mvs-presets";
+const loadPresets = () => { try { return JSON.parse(localStorage.getItem(PKEY)) || []; } catch (e) { return []; } };
+const storePresets = (l) => { try { localStorage.setItem(PKEY, JSON.stringify(l)); return true; } catch (e) { return false; } };
+// Lo que define una partida: universo, tamaños, participantes, casas y ajustes.
+const snapshotSetup = (photos = true) => JSON.parse(JSON.stringify({
+  v: 1, mode: S.mode, sizes: S.sizes, houses: S.houses, cfg: S.cfg,
+  cast: S.cast.map((p) => ({ name: p.name, gender: p.gender, traits: p.traits || [], img: photos ? p.img : null }))
+}));
+function applySetup(d) {
+  if (!d || !Array.isArray(d.cast)) throw new Error("bad");
+  S.mode = MODES[d.mode] ? d.mode : "arena";
+  S.sizes = d.sizes && typeof d.sizes === "object" ? d.sizes : {};
+  S.houses = Array.isArray(d.houses) ? d.houses.map((h) => String(h || "").slice(0, 18)) : [];
+  S.cfg = { ...DEFAULT_CFG, ...(d.cfg || {}), links: Array.isArray(d.cfg?.links) ? d.cfg.links : [] };
+  S.cast = d.cast.slice(0, MAX).map((p) => ({
+    name: String(p.name || "").slice(0, 24), gender: GENDERS.includes(p.gender) ? p.gender : "x",
+    traits: Array.isArray(p.traits) ? p.traits.filter((t) => TRAITS[t]).slice(0, 2) : [],
+    img: typeof p.img === "string" && p.img.startsWith("data:image/") ? p.img : null
+  }));
+  document.body.dataset.mode = S.mode;
+  save(); renderModes(); renderSizes(); renderGroups();
+}
+let delArm = null;
+function renderPresets() {
+  const list = loadPresets();
+  $("prList").innerHTML = list.length ? `<ul class="prlist">${list.map((p, i) => {
+    const m = MODES[p.data.mode] || MODES.arena, n = p.data.cast.filter((c) => c.name.trim()).length;
+    const date = new Date(p.at).toLocaleDateString(S.lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short" });
+    return `<li style="--pc:${m.color}"><div class="avs">${p.data.cast.slice(0, 5).map((c) => av(c)).join("")}</div><div class="pi"><b>${esc(p.name)}</b><small>${esc(tx("prMeta", m.name[S.lang], n, date))}</small></div>
+      <button type="button" class="btn" data-pload="${i}">${esc(tx("prLoad"))}</button>
+      <button type="button" class="btn del${delArm === i ? " sure" : ""}" data-pdel="${i}">${esc(delArm === i ? tx("prSure") : tx("prDelete"))}</button></li>`;
+  }).join("")}</ul>` : `<p class="none">${esc(tx("prEmpty"))}</p>`;
+}
+function openPresets() {
+  delArm = null;
+  $("prName").value = tx("prDefault", M().name[S.lang], named().length);
+  $("prMsg").textContent = ""; $("prToast").textContent = "";
+  renderPresets(); $("prSheet").hidden = false; document.body.style.overflow = "hidden"; $("prName").select();
+}
+function closePresets() { $("prSheet").hidden = true; document.body.style.overflow = ""; $("presetBtn").focus(); }
+
+/* ---------- selector de rasgos ---------- */
+let trTarget = null;
+function renderTraitSheet() {
+  const p = S.cast[trTarget];
+  $("trTitle").textContent = tx("trTitle", p.name || "?");
+  $("trBody").innerHTML = `<p class="trhint">${esc(tx("trHint"))}</p><div class="trgrid">${TRAIT_IDS.map((id) => {
+    const t = TRAITS[id], on = p.traits.includes(id);
+    return `<button type="button" class="trpick" data-trait="${id}" aria-pressed="${on}" style="--tc:${t.c}"><b>${esc(t.n[S.lang])}</b><small>${esc(t.d[S.lang])}</small></button>`;
+  }).join("")}</div>`;
+}
+function openTraits(i) { trTarget = i; renderTraitSheet(); $("trSheet").hidden = false; document.body.style.overflow = "hidden"; $("trDone").focus(); }
+function closeTraits() { $("trSheet").hidden = true; document.body.style.overflow = ""; const i = trTarget; trTarget = null; renderGroups(); $("groups").querySelector(`[data-traits="${i}"]`)?.focus(); }
+
+function applyLang() {
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll("[data-i]").forEach((e) => { const v = UI[S.lang][e.dataset.i]; if (typeof v === "string") e.textContent = v; });
+  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === S.lang));
+  $("pasteBox").placeholder = tx("pasteHint");
+  for (const [id, k] of [["restart", "restart"], ["rosterBtn", "roster"], ["toEnd", "toEnd"], ["skip", "skip"], ["again", "again"]]) $(id).setAttribute("aria-label", tx(k));
+  setSoundBtn();
+  renderModes(); renderSizes(); renderGroups();
+  if (!$("cfg").hidden) renderCfg();
+  if (!$("trSheet").hidden) renderTraitSheet();
+  if (!$("prSheet").hidden) renderPresets();
+  if (game) { buildMap(); rebuild(); }
+}
+function setSoundBtn() {
+  $("snd").innerHTML = icon(S.sound ? "snd" : "mute");
+  $("snd").setAttribute("aria-label", S.sound ? tx("muteOff") : tx("muteOn"));
+  $("snd").title = $("snd").getAttribute("aria-label");
+}
+
+/* ================= PARTIDA ================= */
+let game = null, idx = -1, timer = null, houses = [], tab = "people", openMem = null;
+const isHead = (st) => st.type === "phase" || st.type === "recap" || st.type === "win";
+const P = (id) => game.P[id];
+const GM = () => MODES[game.mode];
+const gName = (g) => GM().groupName(g, houses)[S.lang];
+const who = (ids, x) => { const o = {}; ids.forEach((id, i) => { o["ABCD"[i]] = P(id); }); if (x != null) o.X = P(x); return o; };
+const zoneName = (z) => (game && game.map && z != null ? game.map.zones[z].name[S.lang] : "");
+const evText = (ev) => fillText(ev.t[S.lang].replace(/\{(?:Z|z[A-D])\}/g, "\u0001"), who(ev.ids, ev.x), (p) => gName(p.g)).replace(/\u0001/g, `<span class="zn">${esc(zoneName(ev.z))}</span>`);
+
+function itemTag(key, label) {
+  const it = GM().items?.[key]; if (!it) return "";
+  return `<span class="tag" style="color:${it.c}">${icon(key)}<span>${esc(label)} ${esc(it[S.lang].toLowerCase())}</span></span>`;
+}
+function relTag([a, b, type]) {
+  const [col, ic] = REL_STYLE[type];
+  return `<span class="tag" style="color:${col}">${icon(ic)}<span>${esc(tx("relTag")[type])}: ${esc(P(a).name)} · ${esc(P(b).name)}</span></span>`;
+}
+function evHTML(st, fresh) {
+  const ev = st.ev, al = ev.al;
+  const cls = ["ev", fresh ? "new" : "", ev.k.length ? "death" : "", ev.kind || "", al != null ? "ally" : "",
+    ev.rel.some((r) => r[2] === "couple") ? "love" : ""].join(" ");
+  const style = al != null ? ` style="--al:${ALLY_COLORS[al % 8]}"` : "";
+  const avs = (ev.kind === "global" ? `<span class="gico">${icon(GLOBAL_ICON[ev.gid] || "globe")}</span>` : "") + ev.ids.map((id) => av(P(id), { dead: ev.k.includes(id) })).join("") + (ev.x != null ? `<span class="ghost">${av(P(ev.x), { dead: true })}</span>` : "");
+  const link = al != null ? `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M12 30 Q50 -6 88 30"/></svg>` : "";
+  const hearts = cls.includes("love") ? `<span class="hearts">${icon("heart")}${icon("heart")}${icon("heart")}</span>` : "";
+  const tags = [
+    ...ev.got.map((k) => itemTag(k, tx("gets"))),
+    ...ev.loot.map((k) => itemTag(k, tx("loots"))),
+    ...ev.stolen.map((k) => itemTag(k, tx("steals"))),
+    al != null ? `<span class="tag" style="color:${ALLY_COLORS[al % 8]}">${icon("link")}<span>${esc(tx("joins"))}</span></span>` : "",
+    ev.broke ? `<span class="tag" style="color:var(--acc)">${icon("broken")}<span>${esc(tx("breaks"))}</span></span>` : "",
+    ev.kind === "revenge" ? `<span class="tag" style="color:#ff4b3a">${icon("grudge")}<span>${esc(tx("revengeTag"))}</span></span>` : "",
+    ...ev.rel.filter((r) => r[2] !== "neutral").map(relTag),
+    ...(ev.house || []).map(([st, a, b]) => { const [col, ic] = HOUSE_STYLE[st]; return `<span class="tag" style="color:${col}">${icon(ic)}<span>${esc(tx(game.houses ? "hsTag" : "hsTagT")[st])}: ${esc(gName(a))} · ${esc(gName(b))}</span></span>`; }),
+    ...(ev.stat || []).map(([g, k, d]) => `<span class="tag stat" style="color:${STAT_STYLE[k][0]}">${icon(STAT_STYLE[k][1])}<span>${esc(gName(g))} ${d > 0 ? "+" : ""}${d} ${esc(tx("stats")[k].toLowerCase())}</span></span>`),
+    ev.base ? `<span class="tag" style="color:${ev.base[0] === "up" ? "#5fd38a" : "#ff4b3a"}">${icon("base")}<span>${esc(tx(ev.base[0] === "up" ? "baseUp" : "baseDown"))}</span></span>` : "",
+    ev.trait ? `<span class="tag" style="color:${TRAITS[ev.trait[1]].c}">${icon("star")}<span>${esc(TRAITS[ev.trait[1]].n[S.lang])}: ${esc(P(ev.trait[0]).name)}</span></span>` : "",
+    ...[...new Map((ev.lv || []).map(([id, lv]) => [id, lv]))].map(([id, lv]) => `<span class="tag lvup" style="color:#ffd23f">${icon("star")}<span>${esc(P(id).name)} · ${esc(tx("lvTag", lv))}</span></span>`)
+  ].join("");
+  return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
+}
+function fallenHTML(st, fresh) {
+  const p = P(st.id);
+  return `<div class="fl${fresh ? " new" : ""}">${av(p, { dead: true })}<span class="nm">${esc(p.name)}</span><small>${esc(gName(p.g))}</small></div>`;
+}
+function winHTML(st) {
+  const w = P(st.w), m = GM(), cs = getComputedStyle(document.body);
+  const colors = [cs.getPropertyValue("--acc"), cs.getPropertyValue("--acc2"), "#fff", ...ALLY_COLORS.slice(0, 3)];
+  const conf = Array.from({ length: 36 }, (_, i) => {
+    const a = (i / 36) * Math.PI * 2, d = 140 + Math.random() * 260;
+    return `<i class="conf" style="background:${colors[i % colors.length]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d * 0.7 + 120}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 0.25}s"></i>`;
+  }).join("");
+  const rows = game.rank.map((p, i) => {
+    const [alive, kills] = st.s.p[p.id];
+    return `<tr><td class="n">${i + 1}</td><td><span class="who">${av(p, { dead: !alive })}${esc(p.name)}</span></td><td class="res">${alive ? esc(tx("survives")) : esc(tx("fell", p.fell[S.lang]))}</td><td class="n">${kills}</td></tr>`;
+  }).join("");
+  const f = (s) => fillText(s, { A: w }, (p) => gName(p.g));
+  const team = game.teams && !game.houses && m.winTeam;
+  return `<div class="win">${conf}${av(w)}<h3>${f((team ? m.winTeam : m.win)[S.lang])}</h3><p>${f((team ? m.winTeamSub : m.winSub)[S.lang])}</p>${w.traits.length ? `<div class="wtr">${traitChips(w.traits)}</div>` : ""}</div>
+    <table class="rank"><thead><tr><th class="n">${tx("place")}</th><th>${tx("name")}</th><th>${tx("result")}</th><th class="n">${tx("kills")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+const itemHTML = (st, fresh) => (st.type === "ev" ? evHTML(st, fresh) : st.type === "fallen" ? fallenHTML(st, fresh) : "");
+
+// Narrador: dos o tres frases sobre cómo está la historia al empezar cada fase.
+const nm = (p) => `<span class="nm">${esc(p.name)}</span>`;
+const list = (ps) => ps.length === 1 ? nm(ps[0]) : ps.slice(0, -1).map(nm).join(", ") + ` ${tx("and")} ` + nm(ps[ps.length - 1]);
+function briefHTML(st) {
+  if (st.type !== "phase") return "";
+  const s = st.s, alive = game.P.filter((p) => s.p[p.id][0]);
+  const out = [];
+  if (idx === 0) out.push(tx(game.teams && !game.houses ? "briefStartT" : "briefStart", alive.length));
+  const top = alive.slice().sort((a, b) => s.p[b.id][1] - s.p[a.id][1])[0];
+  if (top && s.p[top.id][1] >= 2) out.push(tx("briefTop", nm(top), s.p[top.id][1]));
+  if (game.houses) {
+    const hs = [...new Set(alive.map((p) => p.g))];
+    const strong = hs.slice().sort((a, b) => s.h[b][0] - s.h[a][0])[0];
+    if (strong != null) out.push(tx("briefStrong", `<span class="hs">${esc(gName(strong))}</span>`));
+    const wars = s.hs.filter((h) => h[2] === "war").length;
+    if (wars) out.push(tx("briefWars", wars));
+  } else if (game.teams) {
+    const wars = s.hs.filter((h) => h[2] === "war").length, pacts = s.hs.filter((h) => h[2] === "ally").length;
+    if (wars) out.push(tx("briefWarsT", wars));
+    if (pacts) out.push(tx("briefPactsT", pacts));
+  }
+  const al = new Map();
+  alive.forEach((p) => { const a = s.p[p.id][2]; if (a != null) { if (!al.has(a)) al.set(a, []); al.get(a).push(p); } });
+  const big = [...al.values()].sort((a, b) => b.length - a.length)[0];
+  if (big && big.length >= 2) out.push(tx("briefAlliance", list(big)));
+  const cp = s.r.filter((r) => r[2] === "couple");
+  if (cp.length) out.push(tx("briefCouple", nm(P(cp[0][0])), nm(P(cp[0][1])), cp.length - 1));
+  const en = s.r.filter((r) => r[2] === "enemy").sort((a, b) => a[3] - b[3])[0];
+  if (en) out.push(tx("briefGrudge", nm(P(en[0])), nm(P(en[1]))));
+  if (game.map) {
+    const [cx, cy, r] = s.m.st, safe = game.map.zones.filter((z) => Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r).length;
+    if (idx > 0) out.push(tx("briefStorm", safe));
+    const bs = s.m.b.filter((b) => b[3]).length;
+    if (bs) out.push(tx("briefBases", bs));
+  }
+  const crit = alive.filter((p) => s.p[p.id][9] >= 3.5);
+  if (crit.length) out.push(tx("briefCrit", list(crit.slice(0, 3))));
+  const wd = alive.filter((p) => s.p[p.id][6] && s.p[p.id][9] < 3.5);
+  if (wd.length) out.push(tx("briefWounded", list(wd.slice(0, 3)), wd.length));
+  if (out.length > 3) { const keep = out.slice(0, idx === 0 ? 1 : 0); const rest = out.slice(keep.length); const k = idx % rest.length; out.splice(0, out.length, ...keep, ...rest.slice(k), ...rest.slice(0, k)); }
+  return out.slice(0, 3).join(" ");
+}
+function renderHead(st) {
+  $("pMode").textContent = GM().name[S.lang];
+  $("pTitle").textContent = st.type === "win" ? tx("resultTitle") : st.t[S.lang];
+  $("pTitle").style.animation = "none"; void $("pTitle").offsetWidth; $("pTitle").style.animation = "";
+  $("pLeft").innerHTML = st.type === "win" ? "" : tx("left", st.left);
+  const b = briefHTML(st);
+  $("pBrief").innerHTML = b; $("pBrief").hidden = !b;
+}
+function headBody(st) {
+  if (st.type === "win") return winHTML(st);
+  if (st.type === "recap") return st.ids.length ? `<div class="recap" id="recapGrid"></div>` : `<p class="none">${esc(tx("none"))}</p>`;
+  return `<p class="hint">${esc(tx("tapHint"))}</p>`;
+}
+function appendItem(st, fresh) {
+  $("feed").querySelector(".hint")?.remove();
+  const target = st.type === "fallen" ? $("recapGrid") || $("feed") : $("feed");
+  target.insertAdjacentHTML("beforeend", itemHTML(st, fresh));
+}
+function rebuild() {
+  if (idx < 0) return;
+  let h = idx; while (h > 0 && !isHead(game.steps[h])) h--;
+  renderHead(game.steps[h]);
+  $("feed").innerHTML = headBody(game.steps[h]);
+  for (let i = h + 1; i <= idx; i++) appendItem(game.steps[i], false);
+  if (idx !== h && game.steps[idx].type !== "win") $("pLeft").innerHTML = tx("left", game.steps[idx].left);
+  renderSide(false); updateControls(); window.scrollTo(0, 0);
+}
+function playSound(st) {
+  if (st.type === "phase") return sfx.phase();
+  if (st.type === "win") return sfx.win();
+  if (st.type === "fallen") return GM().deathSfx === "bell" ? sfx.bell() : sfx.cannon();
+  if (st.type === "recap") return st.ids.length ? null : sfx.tick();
+  const ev = st.ev, rels = ev.rel.map((r) => r[2]);
+  if (ev.kind === "revenge") { sfx.betray(); return sfx.hit(); }
+  if ((ev.house || []).some((h) => h[0] === "war")) return sfx.war();
+  if ((ev.house || []).length) return sfx.ally();
+  if (ev.k.length) { if (ev.kind === "betray") sfx.betray(); return sfx.hit(); }
+  if (rels.includes("couple")) return sfx.love();
+  if (ev.kind === "heartbreak" || rels.includes("split")) return sfx.heartbreak();
+  if (ev.kind === "mourn" || ev.kind === "worse") return sfx.mourn();
+  if (ev.kind === "relief") return sfx.item();
+  if (rels.includes("enemy")) return sfx.betray();
+  if (ev.al != null || rels.includes("friend")) return sfx.ally();
+  if (ev.got.length || ev.stolen.length || (ev.lv || []).length) return sfx.item();
+  sfx.tick();
+}
+function advance() {
+  if (!game || idx >= game.steps.length - 1) return stopAuto();
+  idx++;
+  const st = game.steps[idx];
+  if (isHead(st)) { renderHead(st); $("feed").innerHTML = headBody(st); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  else { appendItem(st, true); revealLast(); }
+  if (st.type !== "win") $("pLeft").innerHTML = tx("left", st.left);
+  renderSide(true); playSound(st); updateControls();
+  if (idx === game.steps.length - 1) stopAuto();
+}
+// Deja el último evento justo encima de la barra de controles (y por debajo del mapa fijo, si lo hay).
+function revealLast() {
+  const feed = $("feed"), last = feed.querySelector(".recap .fl:last-child") || feed.lastElementChild;
+  if (!last) return;
+  const r = last.getBoundingClientRect(), bottomLimit = $("ctrl").getBoundingClientRect().top - 10;
+  const topLimit = (game.map ? $("mapBox").getBoundingClientRect().bottom : 70) + 8;
+  if (r.bottom > bottomLimit) window.scrollBy({ top: r.bottom - bottomLimit, behavior: "smooth" });
+  else if (r.top < topLimit) window.scrollBy({ top: r.top - topLimit, behavior: "smooth" });
+}
+function jumpTo(i) {
+  idx = Math.min(i, game.steps.length - 1); rebuild();
+  playSound(game.steps[idx].type === "win" ? game.steps[idx] : { type: "phase" });
+  if (idx === game.steps.length - 1) stopAuto();
+}
+function skipPhase() {
+  let i = idx + 1;
+  while (i < game.steps.length - 1 && !isHead(game.steps[i + 1])) i++;
+  idx = Math.min(i, game.steps.length - 1); rebuild();
+}
+
+/* ---------- mapa (modo experimental) ---------- */
+function buildMap() {
+  const box = $("mapBox");
+  if (!game.map) { box.hidden = true; box.innerHTML = ""; return; }
+  const M2 = game.map, W = M2.w * 100, H = M2.h * 100, bio = GM().biomes;
+  const zones = M2.zones.map((z, i) => `<g class="zone" data-z="${i}"><rect x="${z.x * 100 + 3}" y="${z.y * 100 + 3}" width="94" height="94" rx="14" fill="${bio[z.bio].c}"/><text x="${z.x * 100 + 10}" y="${z.y * 100 + 19}">${esc(z.name[S.lang])}</text></g>`).join("");
+  const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text><title>${esc(p.name)}</title></g>`).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tx("mapLbl"))}">
+    <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
+    <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern></defs>
+    ${zones}<g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stRing" fill="none"/>
+    <g id="mapDots">${dots}</g></svg>
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(tx("stormLbl"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span></div>`;
+  box.hidden = false;
+}
+function updateMap() {
+  if (!game.map || idx < 0) return;
+  const st = game.steps[idx], s = st.s, m = s.m;
+  const [cx, cy, r] = m.st;
+  for (const id of ["stHole", "stRing"]) { const c = $(id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r); c.style.cx = cx + "px"; c.style.cy = cy + "px"; c.style.r = r + "px"; }
+  const byZone = {};
+  game.P.forEach((p) => { if (s.p[p.id][0]) (byZone[m.z[p.id]] = byZone[m.z[p.id]] || []).push(p); });
+  game.P.forEach((p) => {
+    const g = $("pd" + p.id), alive = s.p[p.id][0];
+    if (!alive) { g.style.opacity = 0; return; }
+    const z = game.map.zones[m.z[p.id]], list = byZone[m.z[p.id]], i = list.indexOf(p);
+    const col = i % 4, row = Math.floor(i / 4) % 4;
+    g.style.transform = `translate(${z.x * 100 + 20 + col * 20}px, ${z.y * 100 + 38 + row * 19}px)`;
+    g.style.opacity = 1;
+    const al = s.p[p.id][2];
+    g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
+  });
+  const perZone = {};
+  $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner]) => {
+    const Z = game.map.zones[z], k = (perZone[z] = (perZone[z] || 0) + 1) - 1;
+    const x = Z.x * 100 + 80 - k * 16, y = Z.y * 100 + 82;
+    const names = members.map((i) => P(i).name).join(", ");
+    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="M-9 2 L0 -8 L9 2 V9 H-9 Z" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(tx(alive ? "baseOf" : "baseRuin", names))}</title></g>`;
+  }).join("");
+  const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
+  document.querySelectorAll("#mapBox .zone").forEach((g) => { g.classList.toggle("hl", +g.dataset.z === z); g.classList.toggle("boom", glob && +g.dataset.z === z); });
+}
+
+/* ---------- panel lateral ---------- */
+function memLines(p) {
+  const lines = p.mem.filter((m) => m.at <= idx).slice(-8).reverse().map((m) => {
+    const lab = MEMORY_LABEL[m.t === "lost" && m.b == null ? "lostNo" : m.t]; if (!lab) return "";
+    return `<li>${fillText(lab[S.lang], { A: p, B: m.b != null ? P(m.b) : null, X: m.x != null ? P(m.x) : null }, (q) => gName(q.g))}</li>`;
+  }).join("");
+  return lines || `<li class="none">${esc(tx("noMemory"))}</li>`;
+}
+function relRow([a, b, type, v]) {
+  const [col, ic] = REL_STYLE[type];
+  return `<div class="relrow" style="--rc:${col}"><div class="avs">${av(P(a))}${av(P(b))}</div><span class="rn"><span class="nm">${esc(P(a).name)}</span> · <span class="nm">${esc(P(b).name)}</span></span><span class="rv" title="${v}">${icon(ic)}</span></div>`;
+}
+// Ficha de una alianza: cada integrante con su nombre, grupo, nivel y estado.
+function memberRow(p, s) {
+  const t = s.p[p.id];
+  return `<li>${av(p, { dead: !t[0] })}<span class="mi"><span class="nm">${esc(p.name)}</span><small>${esc(gName(p.g))} · ${esc(tx("lvShort", t[5]))}${t[1] ? ` · ${esc(tx("killsN", t[1]))}` : ""}</small></span><span class="mh">${t[0] ? healthHTML(p, t) : ""}</span></li>`;
+}
+function allianceCard(title, col, ps, s, extra = "") {
+  return `<details class="alcard" style="--al:${col}"><summary><div class="avs">${ps.map((p) => av(p)).join("")}</div><span class="at"><b>${esc(title)}</b><small>${esc(tx("membersN", ps.length))}${extra}</small></span></summary><ul>${ps.map((p) => memberRow(p, s)).join("")}</ul></details>`;
+}
+function houseRows(s, type) {
+  const rows = s.hs.filter((h) => h[2] === type);
+  if (!rows.length) return `<p class="none">${esc(tx("noneYet"))}</p>`;
+  const [col] = HOUSE_STYLE[type];
+  const members = (g) => game.P.filter((p) => p.g === g && s.p[p.id][0]);
+  return rows.map(([a, b]) => allianceCard(`${gName(a)} · ${gName(b)}`, col, [...members(a), ...members(b)], s)).join("");
+}
+function statBars(s, g) {
+  const h = s.h[g];
+  return `<div class="hstats">${["army", "wealth", "diplo"].map((k, i) => `<span title="${esc(tx("stats")[k])}: ${h[i]}" style="--c:${STAT_STYLE[k][0]}">${icon(STAT_STYLE[k][1])}<i><b style="width:${h[i]}%"></b></i><em>${h[i]}</em></span>`).join("")}</div>`;
+}
+function renderSide(fresh) {
+  updateMap();
+  const st = game.steps[idx], s = st.s, prevS = fresh && idx > 0 ? game.steps[idx - 1].s : s, m = GM();
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  $("rLeft").innerHTML = tx("left", st.left);
+  if (tab === "rel") {
+    const groups = [["couple", tx("couples")], ["friend", tx("friendships")], ["enemy", tx("grudges")]];
+    const al = new Map();
+    game.P.forEach((p) => { const [alive, , a] = s.p[p.id]; if (alive && a != null) { if (!al.has(a)) al.set(a, []); al.get(a).push(p); } });
+    const alliances = al.size ? [...al].map(([id, ps]) => allianceCard(tx("alliance", id + 1), ALLY_COLORS[id % 8], ps, s)).join("") : `<p class="none">${esc(tx("noAlliances"))}</p>`;
+    const hsHTML = game.teams ? `<h4>${esc(tx(game.houses ? "houseWars" : "teamWars"))}</h4>${houseRows(s, "war")}<h4>${esc(tx(game.houses ? "houseAllies" : "teamAllies"))}</h4>${houseRows(s, "ally")}` : "";
+    $("sideBody").innerHTML = hsHTML + (game.cfg.rel ? groups.map(([k, label]) => {
+      const rows = s.r.filter((r) => r[2] === k);
+      return `<h4>${esc(label)} <small>${rows.length}</small></h4>${rows.length ? rows.map(relRow).join("") : `<p class="none">${esc(tx("noneYet"))}</p>`}`;
+    }).join("") : `<p class="none">${esc(tx("relOff"))}</p>`) + `<h4>${esc(tx("alliances"))}</h4><div class="alls">${alliances}</div>`;
+    return;
+  }
+  const groups = [...new Set(game.P.map((p) => p.g))];
+  $("sideBody").innerHTML = groups.map((g) => {
+    const mem = game.P.filter((p) => p.g === g).sort((a, b) => s.p[b.id][0] - s.p[a.id][0]);
+    const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
+    return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
+      const [alive, k, a, inv, partner, lv] = s.p[p.id];
+      const health = alive ? healthHTML(p, s.p[p.id]) : "";
+      const old = prevS.p[p.id][3];
+      const items = m.items && alive ? `<div class="inv">${inv.map((it) => `<i class="${old.includes(it) ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}" style="color:${m.items[it].c}">${icon(it)}</i>`).join("")}</div>` : "";
+      const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
+      const open = openMem === p.id;
+      return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;
+    }).join("")}</div>`;
+  }).join("");
+}
+function updateControls() {
+  const end = idx >= game.steps.length - 1;
+  for (const id of ["next", "auto", "skip", "toEnd"]) $(id).hidden = end;
+  $("copy").hidden = $("again").hidden = !end;
+  $("auto").innerHTML = timer ? `${icon("pause")}<span class="lbl">${esc(tx("pause"))}</span>` : `${icon("play")}<span class="lbl">${esc(tx("auto"))}</span>`;
+  $("auto").setAttribute("aria-label", tx(timer ? "pause" : "auto"));
+}
+function stopAuto() { if (timer) { clearInterval(timer); timer = null; } if (game) updateControls(); }
+function toggleAuto() { if (timer) return stopAuto(); advance(); timer = setInterval(advance, 1500); updateControls(); }
+
+function startGame(cast) {
+  stopAuto();
+  houses = S.houses.slice(); openMem = null;
+  game = simulate(M(), cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT });
+  idx = -1; $("toast").textContent = "";
+  buildMap();
+  $("setup").hidden = $("startbar").hidden = true;
+  $("play").hidden = $("ctrl").hidden = false;
+  window.scrollTo(0, 0);
+  advance();
+}
+function goHome() {
+  stopAuto(); game = null;
+  $("play").hidden = $("ctrl").hidden = true;
+  $("setup").hidden = $("startbar").hidden = false;
+  $("side").classList.remove("open");
+  window.scrollTo(0, 0);
+}
+function storyText() {
+  const out = [`Multiverse Simulator — ${GM().name[S.lang]}`];
+  for (const st of game.steps) {
+    if (st.type === "phase" || st.type === "recap") out.push("", `## ${st.t[S.lang]}`);
+    if (st.type === "recap") out.push(st.ids.length ? st.ids.map((id) => P(id).name).join(", ") : tx("none"));
+    if (st.type === "ev") out.push("- " + plain(evText(st.ev)));
+    if (st.type === "win") { const w = P(st.w), m = GM(); out.push("", "## " + plain(fillText((game.teams && !game.houses && m.winTeam ? m.winTeam : m.win)[S.lang], { A: w }, (p) => gName(p.g)))); }
+  }
+  return out.join("\n");
+}
+
+/* ================= EVENTOS ================= */
+$("modes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  S.mode = b.dataset.m; document.body.dataset.mode = S.mode; save();
+  sfx.tick(); renderModes(); renderSizes(); renderGroups();
+});
+$("sizes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-size]"); if (!b) return;
+  S.sizes[S.mode] = +b.dataset.size; save(); sfx.tick(); renderSizes(); renderGroups();
+});
+$("groups").addEventListener("input", (e) => {
+  const n = e.target.dataset.name, h = e.target.dataset.house;
+  if (n != null) { S.cast[+n].name = e.target.value; updateCount(); }
+  if (h != null) S.houses[+h] = e.target.value.trim();
+  save();
+});
+$("groups").addEventListener("keydown", (e) => {
+  const n = e.target.dataset.name;
+  if (n == null || e.key !== "Enter") return;
+  e.preventDefault();
+  const next = $("groups").querySelector(`[data-name="${+n + 1}"]`);
+  if (next) next.focus(); else addPerson();
+});
+$("groups").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-del]"), ph = e.target.closest("[data-photo]"), add = e.target.closest("[data-add]"), gb = e.target.closest("[data-gender]");
+  if (del) { S.cast.splice(+del.dataset.del, 1); save(); renderGroups(); }
+  if (ph) { photoTarget = +ph.dataset.photo; $("photo").click(); }
+  if (add) { sfx.tick(); addPerson(); }
+  const tb = e.target.closest("[data-traits]"); if (tb) openTraits(+tb.dataset.traits);
+  if (gb) {
+    const i = +gb.dataset.gender, p = S.cast[i];
+    p.gender = GENDERS[(GENDERS.indexOf(p.gender) + 1) % 3]; save(); sfx.tick();
+    gb.outerHTML = slotHTML(p, i).match(/<button type="button" class="gbtn[\s\S]*?<\/button>/)[0];
+    $("groups").querySelector(`[data-gender="${i}"]`).focus();
+  }
+});
+$("photo").addEventListener("change", async () => {
+  const f = $("photo").files[0]; $("photo").value = "";
+  if (!f || photoTarget == null) return;
+  try { S.cast[photoTarget].img = await loadPhoto(f); save(); renderGroups(); sfx.item(); } catch (e) { /* imagen no válida */ }
+});
+$("sample").addEventListener("click", () => { S.cast = sampleCast(); save(); renderGroups(); });
+$("shuffle").addEventListener("click", () => { S.cast = shuffle(S.cast); save(); sfx.tick(); renderGroups(); });
+$("clear").addEventListener("click", () => { S.cast = []; save(); renderGroups(); });
+$("pasteAdd").addEventListener("click", () => {
+  const list = $("pasteBox").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  for (const name of list) if (S.cast.length < MAX) S.cast.push({ name, img: null, gender: "x", traits: [] });
+  $("pasteBox").value = ""; $("pasteAdd").closest("details").open = false; save(); renderGroups();
+});
+$("start").addEventListener("click", () => { if (!problem()) startGame(named()); });
+
+$("cfgBtn").addEventListener("click", openCfg);
+$("cfgClose").addEventListener("click", closeCfg);
+$("cfgDone").addEventListener("click", closeCfg);
+$("cfg").addEventListener("click", (e) => {
+  if (e.target === $("cfg")) return closeCfg();
+  const b = e.target.closest("[data-cfg]");
+  if (b) { const v = b.dataset.v; S.cfg[b.dataset.cfg] = v === "true" ? true : v === "false" ? false : v; save(); sfx.tick(); renderCfg(); }
+  const un = e.target.closest("[data-unlink]");
+  if (un) { S.cfg.links.splice(+un.dataset.unlink, 1); save(); renderCfg(); }
+  if (e.target.closest("#lkAdd")) {
+    const a = $("lkA").value, b2 = $("lkB").value, type = $("lkT").value;
+    if (a && b2 && a !== b2) {
+      S.cfg.links = S.cfg.links.filter((l) => !((l.a === a && l.b === b2) || (l.a === b2 && l.b === a)));
+      S.cfg.links.push({ a, b: b2, type }); save(); sfx.ally(); renderCfg();
+    }
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("cfg").hidden) closeCfg(); if (!$("trSheet").hidden) closeTraits(); if (!$("prSheet").hidden) closePresets(); });
+$("trSheet").addEventListener("click", (e) => {
+  if (e.target === $("trSheet")) return closeTraits();
+  const b = e.target.closest("[data-trait]"); if (!b) return;
+  const p = S.cast[trTarget], id = b.dataset.trait;
+  if (p.traits.includes(id)) p.traits = p.traits.filter((t) => t !== id);
+  else { p.traits = p.traits.filter((t) => t !== TRAITS[id].vs && TRAITS[t].vs !== id); p.traits.push(id); if (p.traits.length > 2) p.traits.shift(); }
+  save(); sfx.tick(); renderTraitSheet();
+});
+$("presetBtn").addEventListener("click", openPresets);
+$("prClose").addEventListener("click", closePresets);
+$("prForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("prName").value.trim() || tx("prDefault", M().name[S.lang], named().length);
+  const list = loadPresets(), at = list.findIndex((p) => p.name === name);
+  const entry = { name, at: Date.now(), data: snapshotSetup(true) };
+  if (at >= 0) list.splice(at, 1);
+  list.unshift(entry);
+  if (!storePresets(list)) {
+    // Sin espacio: se intenta sin fotos antes de rendirse.
+    entry.data = snapshotSetup(false);
+    if (!storePresets(list)) { $("prMsg").textContent = tx("prFull"); return; }
+  }
+  $("prMsg").textContent = at >= 0 ? tx("prReplace") : tx("prSaved", name);
+  sfx.item(); delArm = null; renderPresets();
+});
+$("prSheet").addEventListener("click", (e) => {
+  if (e.target === $("prSheet")) return closePresets();
+  const ld = e.target.closest("[data-pload]"), dl = e.target.closest("[data-pdel]");
+  if (ld) {
+    const p = loadPresets()[+ld.dataset.pload]; if (!p) return;
+    try { applySetup(p.data); sfx.ally(); $("prMsg").textContent = tx("prLoaded", p.name); setTimeout(closePresets, 450); } catch (err) { $("prMsg").textContent = tx("prBad"); }
+  }
+  if (dl) {
+    const i = +dl.dataset.pdel;
+    if (delArm !== i) { delArm = i; renderPresets(); return; }
+    const list = loadPresets(); list.splice(i, 1); storePresets(list); delArm = null; renderPresets();
+  }
+});
+$("prCopy").addEventListener("click", async () => {
+  const code = "MVS1:" + btoa(unescape(encodeURIComponent(JSON.stringify(snapshotSetup(false)))));
+  try { await navigator.clipboard.writeText(code); $("prToast").textContent = tx("prCopied"); }
+  catch (e) { $("prPaste").value = code; $("prPaste").select(); $("prToast").textContent = tx("copyFail"); }
+});
+$("prImport").addEventListener("click", () => {
+  try {
+    const raw = $("prPaste").value.trim().replace(/^MVS1:/, "");
+    applySetup(JSON.parse(decodeURIComponent(escape(atob(raw)))));
+    $("prPaste").value = ""; sfx.ally(); $("prToast").textContent = tx("prImported"); setTimeout(closePresets, 450);
+  } catch (e) { $("prToast").textContent = tx("prBad"); }
+});
+$("trRandomBtn").addEventListener("click", () => { S.cast[trTarget].traits = []; save(); closeTraits(); });
+$("trDone").addEventListener("click", closeTraits);
+$("trClose").addEventListener("click", closeTraits);
+
+$("next").addEventListener("click", () => { stopAuto(); advance(); });
+const touch = matchMedia("(hover: none)").matches;
+$("feed").addEventListener("click", (e) => { if (touch && e.target.closest(".av")) return; if (!e.target.closest("button,a,table") && idx < game.steps.length - 1) { stopAuto(); advance(); } });
+// En pantallas táctiles no hay cursor: al tocar un icono se muestra el nombre un momento.
+let tipT = null;
+document.addEventListener("click", (e) => {
+  if (!touch) return;
+  const el = e.target.closest(".av[title], .pd, .base");
+  if (!el) return;
+  const name = el.getAttribute("title") || el.querySelector("title")?.textContent;
+  if (!name) return;
+  const r = el.getBoundingClientRect(), t = $("tip");
+  t.textContent = name; t.hidden = false;
+  t.style.left = Math.min(window.innerWidth - 12, Math.max(12, r.left + r.width / 2)) + "px";
+  t.style.top = Math.max(8, r.top - 8) + "px";
+  clearTimeout(tipT); tipT = setTimeout(() => { t.hidden = true; }, 1600);
+}, true);
+$("auto").addEventListener("click", toggleAuto);
+$("skip").addEventListener("click", () => { stopAuto(); skipPhase(); sfx.phase(); });
+$("toEnd").addEventListener("click", () => { stopAuto(); jumpTo(game.steps.length - 1); });
+$("again").addEventListener("click", () => startGame(game.P.map((p) => ({ name: p.name, img: p.img, gender: p.gender, traits: p.traits }))));
+$("restart").addEventListener("click", goHome);
+$("home").addEventListener("click", goHome);
+$("rosterBtn").addEventListener("click", () => $("side").classList.toggle("open"));
+$("sideClose").addEventListener("click", () => $("side").classList.remove("open"));
+$("side").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; renderSide(false); }
+  const m = e.target.closest("[data-mem]"); if (m) { const id = +m.dataset.mem; openMem = openMem === id ? null : id; renderSide(false); }
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(storyText()); $("toast").textContent = tx("copied"); }
+  catch (e) { $("toast").textContent = tx("copyFail"); }
+});
+$("snd").addEventListener("click", () => { S.sound = !S.sound; setMuted(!S.sound); save(); setSoundBtn(); sfx.tick(); });
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => { S.lang = b.dataset.lang; save(); applyLang(); }));
+document.addEventListener("keydown", (e) => {
+  if (!game || $("play").hidden) return;
+  if (e.target.closest("input,textarea,button,select")) return;
+  if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); stopAuto(); advance(); }
+});
+
+document.body.dataset.mode = S.mode;
+applyLang();
+window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT };

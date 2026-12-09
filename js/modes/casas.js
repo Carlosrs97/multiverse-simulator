@@ -1,0 +1,147 @@
+// Guerra de Casas — intrigas y guerra por el Trono de Ceniza.
+// Cada casa tiene ejército, riqueza y diplomacia (0-100). Entre dos casas puede
+// haber guerra, alianza o nada. Las casas en guerra se buscan en el campo de
+// batalla; las aliadas casi nunca se atacan. Gana la última casa con miembros
+// vivos y gobierna su miembro con más bajas.
+import { T, L } from "../engine.js";
+
+export const HOUSES = ["Ardent","Vorne","Halcyra","Duskmere","Ravelle","Thornwick","Myrrow","Coldharbor","Ashgrove","Valtier","Greymar","Oskaren","Brightwater","Kestrel","Umberlay","Saltmoor","Ironvale","Wyndell","Blackmere","Corvane","Elsworth","Fenhollow","Goldspire","Harrowgate"];
+const SEASONS = [["Primavera","Spring"],["Verano","Summer"],["Otoño","Autumn"],["Invierno","Winter"]];
+
+// Atajos para las condiciones
+const war = (X, a, b) => X.hs(a, b) === "war";
+const ally = (X, a, b) => X.hs(a, b) === "ally";
+const none = (X, a, b) => X.hs(a, b) === "none";
+const other = (X, a, b) => X.hs(a, b) !== "same";
+const same = (X, a, b) => X.hs(a, b) === "same";
+
+const EVENTS = [
+  // ======== LA CORTE: diplomacia y economía ========
+  T("c",2,"{A} propone una alianza entre {hA} y {hB}, y {B} acepta.","{A} proposes an alliance between {hA} and {hB}, and {B} accepts.",
+    { w: 2.2, kind: "ally", req: (X, a, b) => none(X, a, b) && X.H(a).diplo + X.H(b).diplo > 60 && X.rel(b, a) > -30,
+      fx: (X, a, b) => { X.setHs(a, b, "ally"); X.stat(a, "diplo", 5); X.stat(b, "diplo", 5); } }),
+  T("c",2,"{A} propone una alianza a {hB}, pero {B} se ríe en su cara.","{A} offers {hB} an alliance, but {B} laughs in {A:their} face.",
+    { req: (X, a, b) => none(X, a, b), fx: (X, a, b) => { X.add(a, b, -30); X.stat(a, "diplo", -6); } }),
+  T("c",2,"{A} declara la guerra a {hB} en nombre de {hA}.","{A} declares war on {hB} in the name of {hA}.",
+    { w: 3, kind: "war", req: (X, a, b) => none(X, a, b) && X.H(a).army >= 30 && X.warCount(a) < 2,
+      fx: (X, a, b) => { X.setHs(a, b, "war"); X.mem(b, "humiliated", { b: a }); } }),
+  T("c",2,"{A} rompe la alianza con {hB}. Desde hoy, son enemigas.","{A} breaks the alliance with {hB}. From today, they are enemies.",
+    { kind: "betray", req: (X, a, b) => ally(X, a, b) && X.rel(a, b) < 30, fx: (X, a, b) => { X.setHs(a, b, "war"); X.stat(a, "diplo", -12); X.mem(b, "betrayed", { b: a }); } }),
+  T("c",2,"{A} y {B} firman la paz entre {hA} y {hB}.","{A} and {B} sign a peace treaty between {hA} and {hB}.",
+    { w: 1.6, kind: "peace", req: (X, a, b) => war(X, a, b) && X.H(a).diplo + X.H(b).diplo > 70 && X.rel(a, b) > -50,
+      fx: (X, a, b) => { X.setHs(a, b, "none"); X.stat(a, "diplo", 8); X.stat(b, "diplo", 8); } }),
+  T("c",2,"{A} promete a su heredero con alguien de {hB}: nace una alianza.","{A} betroths {A:their} heir to someone from {hB}: an alliance is born.",
+    { kind: "ally", req: (X, a, b) => none(X, a, b) && X.H(a).diplo >= 40, fx: (X, a, b) => { X.setHs(a, b, "ally"); X.stat(a, "wealth", -8); } }),
+  T("c",1,"{A} abre una ruta comercial que llena las arcas de {hA}.","{A} opens a trade route that fills {hA}'s coffers.",{ fx: (X, a) => X.stat(a, "wealth", 15) }),
+  T("c",1,"{A} recluta mercenarios con el oro de {hA}.","{A} hires sellswords with {hA}'s gold.",
+    { req: (X, a) => X.H(a).wealth >= 20, fx: (X, a) => { X.stat(a, "wealth", -18); X.stat(a, "army", 20); } }),
+  T("c",1,"Una mala cosecha deja vacías las arcas de {hA}.","A bad harvest empties {hA}'s coffers.",{ fx: (X, a) => X.stat(a, "wealth", -15) }),
+  T("c",1,"{A} organiza un gran torneo y todas las casas acuden.","{A} hosts a great tournament and every house attends.",
+    { req: (X, a) => X.H(a).wealth >= 25, fx: (X, a) => { X.stat(a, "wealth", -12); X.stat(a, "diplo", 15); X.lv(a, 1); } }),
+  T("c",2,"{A} soborna a un consejero de {hB}.","{A} bribes one of {hB}'s counsellors.",
+    { req: (X, a, b) => other(X, a, b) && X.H(a).wealth >= 15, fx: (X, a, b) => { X.stat(a, "wealth", -10); X.stat(b, "diplo", -10); X.stat(a, "diplo", 4); } }),
+  T("c",2,"{A} descubre un complot de {hB} contra {hA}.","{A} uncovers a plot by {hB} against {hA}.",
+    { req: (X, a, b) => other(X, a, b), fx: (X, a, b) => { X.add(a, b, -35); X.stat(a, "diplo", 5); X.stat(b, "diplo", -8); } }),
+  T("c",1,"{A} pide un préstamo a los banqueros del puerto.","{A} takes a loan from the harbour bankers.",{ fx: (X, a) => { X.stat(a, "wealth", 22); X.stat(a, "diplo", -6); } }),
+  T("c",1,"{A} entrena personalmente a los reclutas de {hA}.","{A} personally trains {hA}'s recruits.",{ xp: [0], fx: (X, a) => X.stat(a, "army", 10) }),
+  T("c",1,"La peste llega a los barracones de {hA}.","Plague reaches {hA}'s barracks.",{ fx: (X, a) => X.stat(a, "army", -15) }),
+  T("c",2,"{A} envía regalos a {hB} para limar asperezas.","{A} sends gifts to {hB} to smooth things over.",
+    { req: (X, a, b) => other(X, a, b) && X.H(a).wealth >= 10, fx: (X, a, b) => { X.stat(a, "wealth", -8); X.stat(a, "diplo", 6); X.both(a, b, 15); } }),
+  T("c",2,"{A} y {B} se reúnen en secreto: sus casas aliadas preparan el siguiente paso.","{A} and {B} meet in secret: their allied houses plan the next move.",
+    { req: (X, a, b) => ally(X, a, b), fx: (X, a, b) => X.both(a, b, 15) }),
+  T("c",2,"{A} y {B} discuten a puerta cerrada sobre el futuro de {hA}.","{A} and {B} argue behind closed doors about the future of {hA}.",
+    { req: (X, a, b) => same(X, a, b), fx: (X, a, b) => X.both(a, b, -20) }),
+  T("c",2,"{A} jura lealtad a {B} ante toda la corte de {hA}.","{A} swears loyalty to {B} before the whole court of {hA}.",
+    { req: (X, a, b) => same(X, a, b), fx: (X, a, b) => X.both(a, b, 20) }),
+  T("c",2,"{A} recibe un mensaje secreto de {B}.","{A} receives a secret message from {B}."),
+  T("c",2,"{A} paga a un espía para vigilar a {B}.","{A} pays a spy to watch {B}."),
+  T("cw",1,"{A} pasa la estación entrenando con la espada.","{A} spends the season training with the sword.",{ xp: [0] }),
+  T("c",1,"{A} baja a las criptas de {hA} en busca de respuestas.","{A} descends into the crypts of {hA} looking for answers."),
+  T("c",2,"{A} jura venganza contra {hB}.","{A} swears vengeance against {hB}.",{ diff: true }),
+  T("c",1,"{A} rompe su pacto personal y quema la carta del acuerdo.","{A} breaks {A:their} personal pact and burns the letter.",{ al: "break" }),
+  T("c",2,"{A} y {B} sellan un pacto personal ante testigos.","{A} and {B} seal a personal pact before witnesses.",{ al: "form" }),
+  // corte: con muerte
+  T("c",2,"{A} envenena la copa de {B}.","{A} poisons {B}'s cup.",{ k: [1], by: [0] }),
+  T("c",2,"{A} hace ejecutar a {B} por traición.","{A} has {B} executed for treason.",{ k: [1], by: [0], same: true }),
+  T("c",1,"{A} muere tras una larga enfermedad.","{A} dies after a long illness.",{ k: [0] }),
+  T("c",2,"Un asesino a sueldo enviado por {A} acaba con {B}.","An assassin hired by {A} ends {B}.",
+    { k: [1], by: [0], req: (X, a, b) => !ally(X, a, b) && !same(X, a, b) && X.H(a).wealth >= 15, fx: (X, a) => X.stat(a, "wealth", -10) }),
+  T("c",2,"{A} traiciona a su propia sangre: {B} muere en el patio.","{A} betrays {A:their} own blood: {B} dies in the courtyard.",{ k: [1], by: [0], same: true }),
+  T("c",2,"{A} cae por las escaleras de la torre. Nadie vio a {B} cerca… casi nadie.","{A} falls down the tower stairs. Nobody saw {B} nearby… almost nobody.",{ k: [0], by: [1] }),
+  T("c",1,"{A} es acusad{A:o} de traición y ejecutad{A:o} al amanecer.","{A} is accused of treason and executed at dawn.",{ k: [0] }),
+
+  // ======== LA CAMPAÑA: guerra ========
+  T("w",2,"{A} gana una escaramuza contra {hB} sin perder un solo hombre.","{A} wins a skirmish against {hB} without losing a single soldier.",
+    { w: 1.5, xp: [0], req: war, fx: (X, a, b) => { X.stat(a, "army", 4); X.stat(b, "army", -10); } }),
+  T("w",2,"{A} saquea las tierras de {hB}.","{A} raids {hB}'s lands.",
+    { w: 1.5, req: war, fx: (X, a, b) => { X.stat(a, "wealth", 15); X.stat(b, "wealth", -15); } }),
+  T("w",2,"{A} y {B} luchan codo con codo: {hA} y {hB} son aliadas.","{A} and {B} fight side by side: {hA} and {hB} are allies.",
+    { xp: [0, 1], req: ally, fx: (X, a, b) => X.both(a, b, 20) }),
+  T("w",2,"{A} pide ayuda a {hB}, su aliada, y llegan refuerzos.","{A} asks {hB}, {A:their} ally, for help, and reinforcements arrive.",
+    { req: ally, fx: (X, a, b) => { X.stat(a, "army", 12); X.stat(b, "army", -6); X.add(a, b, 15); } }),
+  T("w",1,"{A} fortifica las murallas de {hA}.","{A} fortifies {hA}'s walls.",{ req: (X, a) => X.H(a).wealth >= 8, fx: (X, a) => { X.stat(a, "army", 8); X.stat(a, "wealth", -8); } }),
+  T("w",1,"{A} reúne un ejército en las colinas.","{A} gathers an army in the hills.",{ fx: (X, a) => X.stat(a, "army", 10) }),
+  T("w",1,"{A} cruza el paso de montaña con sus jinetes.","{A} crosses the mountain pass with {A:their} riders.",{ xp: [0] }),
+  T("w",1,"{A} vuelve de la batalla con una herida fea.","{A} comes back from battle with a nasty wound.",{ wound: [0] }),
+  T("c",1,"Los maestres curan las heridas de {A}.","The maesters heal {A}'s wounds.",{ needWound: true, heal: [0], w: 2 }),
+  T("c",1,"La herida de {A} empeora y {A} muere en su lecho.","{A}'s wound worsens and {A} dies in bed.",{ needWound: true, k: [0] }),
+  T("w",2,"{A} reconoce a {B}, herid{B:o}, entre los soldados enemigos y acaba con {B:el}.","{A} spots the wounded {B} among the enemy soldiers and finishes {B:them} off.",{ k: [1], by: [0], req: (X, a, b) => X.wounded(b) && war(X, a, b), w: 2 }),
+  T("w",1,"{A} pierde un castillo, pero salva la vida.","{A} loses a castle but keeps {A:their} life.",{ fx: (X, a) => { X.stat(a, "wealth", -10); X.stat(a, "army", -5); } }),
+  T("w",2,"{A} y {B} levantan el asedio y se retiran.","{A} and {B} lift the siege and retreat.",{ side: true }),
+  T("w",1,"{A} se retira a tiempo y salva a sus tropas.","{A} retreats in time and saves {A:their} troops.",{ fx: (X, a) => X.stat(a, "army", 3) }),
+  // campaña: con muerte
+  T("w",2,"Batalla entre {hA} y {hB}: {A} vence a {B} en el campo.","Battle between {hA} and {hB}: {A} defeats {B} on the field.",
+    { w: 3, k: [1], by: [0], req: war, fx: (X, a, b) => { X.stat(b, "army", -14); X.stat(a, "army", -4); } }),
+  T("w",2,"{A} lidera una carga que arrolla a {B} y sus hombres.","{A} leads a charge that crushes {B} and {B:their} men.",
+    { w: 2, k: [1], by: [0], req: war, fx: (X, a, b) => X.stat(b, "army", -12) }),
+  T("w",2,"Asedio: {A} toma el castillo de {B} y se queda con su oro.","Siege: {A} takes {B}'s castle and its gold.",
+    { w: 2, k: [1], by: [0], req: war, fx: (X, a, b) => { X.stat(a, "wealth", 15); X.stat(b, "wealth", -20); } }),
+  T("w",2,"{A} derrota a {B} en un duelo frente a los dos ejércitos.","{A} defeats {B} in single combat before both armies.",{ k: [1], by: [0], req: war }),
+  T("w",3,"{A} y {B} aplastan a las tropas de {C} en el vado.","{A} and {B} crush {C}'s troops at the ford.",{ k: [2], by: [0, 1], side: [[0, 1]] }),
+  T("w",1,"{A} cae en la carga de caballería.","{A} falls in the cavalry charge.",{ k: [0] }),
+  T("w",2,"{A} quema la flota de {B}. No hay supervivientes.","{A} burns {B}'s fleet. There are no survivors.",{ k: [1], by: [0], req: war }),
+  T("w",2,"{A} se rinde ante {B}, que no tiene piedad.","{A} surrenders to {B}, who shows no mercy.",{ k: [0], by: [1], req: war }),
+  T("w",1,"Una flecha perdida alcanza a {A} durante el asedio.","A stray arrow finds {A} during the siege.",{ k: [0] }),
+  T("w",2,"{A} rompe su pacto en plena batalla y acaba con {B}.","{A} breaks {A:their} pact mid-battle and cuts down {B}.",{ k: [1], by: [0], same: true }),
+
+  // ======== LA BODA ========
+  T("b",2,"{A} baila con {B} mientras suena la música.","{A} dances with {B} as the music plays."),
+  T("b",2,"{A} y {B} brindan por una alianza entre {hA} y {hB}.","{A} and {B} toast to an alliance between {hA} and {hB}.",
+    { kind: "ally", req: (X, a, b) => none(X, a, b), fx: (X, a, b) => X.setHs(a, b, "ally") }),
+  T("b",1,"{A} desconfía y abandona el banquete antes de tiempo.","{A} grows suspicious and leaves the feast early."),
+  T("b",2,"Las puertas se cierran: {A} acaba con {B} en mitad del banquete.","The doors shut: {A} cuts down {B} in the middle of the feast.",{ k: [1], by: [0] }),
+  T("b",4,"{A}, {B} y {C} salen vivos del salón. {D}, no.","{A}, {B} and {C} leave the hall alive. {D} does not.",{ k: [3], by: [0, 1, 2], side: [[0, 1], [0, 2]] }),
+  T("b",1,"{A} bebe del vino equivocado.","{A} drinks the wrong wine.",{ k: [0] })
+];
+
+export const casas = {
+  id: "casas",
+  T: EVENTS,
+  houses: true,
+  ramp: 0.04,
+  sizes: [2, 3, 4, 5, 6],
+  defSize: 3,
+  minGroups: 2,
+  color: "#d8344d",
+  name: L("Guerra de Casas", "War of Houses"),
+  desc: L("Casas con ejército, oro y diplomacia que pactan, se traicionan y se declaran la guerra por el Trono de Ceniza.", "Houses with armies, gold and diplomacy that ally, betray and wage war for the Ash Throne."),
+  sizeLabel: L("Miembros por casa", "Members per house"),
+  groupName: (g, names) => {
+    const n = (names && names[g]) || HOUSES[g % HOUSES.length];
+    return L(`Casa ${n}`, `House ${n}`);
+  },
+  phases(r) {
+    const s = SEASONS[(r - 1) % 4], y = Math.ceil(r / 4);
+    if (r === 3) return [{ id: "b", l: 0.5, t: L("La boda", "The Wedding"), recap: true }];
+    return [
+      { id: "c", l: 0.14, t: L(`La corte · ${s[0]}, año ${y}`, `The court · ${s[1]}, year ${y}`) },
+      { id: "w", l: 0.34, t: L(`Campaña · ${s[0]}, año ${y}`, `Campaign · ${s[1]}, year ${y}`), recap: true }
+    ];
+  },
+  over: (alive) => new Set(alive.map((p) => p.g)).size <= 1,
+  ruptureText: L("Sin enemigos comunes, {A} rompe la alianza de {hA} con {hB}.", "With no common enemy left, {A} breaks {hA}'s alliance with {hB}."),
+  recap: L("Llegan los cuervos con noticias", "Ravens arrive with news"),
+  win: L("{hA} gana la guerra", "{hA} wins the war"),
+  winSub: L("{A} se sienta en el Trono de Ceniza.", "{A} takes the Ash Throne."),
+  deathSfx: "bell"
+};

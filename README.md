@@ -1,0 +1,92 @@
+# Multiverse Simulator
+
+**ES** · Mete a tus amigos en otro universo y mira quién sobrevive. Añades a los participantes (con foto si quieres), los repartes en grupos y la historia se escribe sola, evento a evento, con animaciones y sonidos, hasta que solo queda uno.
+
+**EN** · Drop your friends into another universe and see who survives. Add participants (with photos if you like), split them into groups and the story writes itself, event by event, with animations and sound, until only one is left.
+
+## Universos / Universes
+
+| Modo | Mode | Cómo se gana / How to win |
+|---|---|---|
+| **La Arena** | **The Arena** | Con 1 tributo por distrito, gana el último superviviente. Con 2 o más, los distritos son **equipos**: nadie traiciona a los suyos, los distritos pactan, rompen pactos, se declaran la guerra y traman contra otros, y gana el último distrito en pie. Cada tributo tiene inventario y alianzas personales. / With 1 tribute per district, last one standing wins. With 2+, districts are teams that never betray their own, make pacts, feuds and plots; the last district standing wins. |
+| **Guerra de Casas** | **War of Houses** | Última casa en pie; gobierna su miembro con más bajas. Cada casa tiene ejército, riqueza y diplomacia; entre casas hay guerras, alianzas y tratados de paz. / Last house standing. Houses have army, wealth and diplomacy, and wage war, ally or make peace. |
+
+| **Mapa abierto** *(experimental)* | **Open Map** *(experimental)* | Mapa nuevo en cada partida con zonas de distinto bioma (bosque, lago, montaña, ruinas, desierto, cuevas…). Cada uno tiene su ubicación y solo interactúa con quien está en su zona; la gente se mueve cada fase (los aliados juntos), una tormenta se va cerrando y empuja a todos al mismo sitio, se levantan bases que protegen y pueden ser destruidas, y en vez de eventos fijos hay eventos globales al azar (meteoritos, niebla tóxica, ola de calor, lluvia, suministros, terremotos, bestias). / A new map every game: biome zones, positions, proximity-only interactions, movement, a closing storm, bases and random global events. |
+
+En todos los universos / In every universe:
+
+- **Relaciones con memoria**: afinidad entre cada par de participantes, amistades, rencores, parejas, celos, rupturas, venganzas (que pueden salir mal) y duelos por los caídos.
+- **Coherencia narrativa**: quien aparece "en el mismo campamento" tiene que estar aliado, quien mata en equipo queda aliado, nadie ataca a su pareja ni a su bando salvo en una traición, y las casas aliadas no se matan entre sí. **Estado físico**: las heridas se acumulan (hasta 3) y empeoran si no se tratan; en la Arena además suben el **hambre** y la **sed** cada fase si no comen ni beben (cantimplora, comida, manantiales, patrocinadores, compartir con aliados). Aliados, compañeros y amigos comparten agua, comida y botiquín. Cuanto peor es el estado (Bien → Tocado → Grave → Crítico), peor se pelea y más fácil es morir, incluso de sed, hambre o desangrado. Se puede desactivar en Ajustes. Al empezar cada fase, un **narrador** resume cómo va la historia.
+- **Nivel de habilidad** (1-10) que sube al ganar combates, entrenar o enseñar a otros, y que decide quién gana los duelos.
+- **Rasgos de personalidad** (1 o 2 por persona, elegidos o al azar): amable, agresivo, carismático, romántico, rencoroso, traicionero, leal, astuto, fuerte, cobarde, afortunado, torpe, ambicioso y sabio. Cambian con quién hace amistades, si traiciona o se venga, quién gana los duelos y quién se libra de la muerte. Se definen en `js/traits.js` y el motor los lee donde pone «rasgo».
+- **Género** de cada participante (hombre, mujer, neutro) para que los textos concuerden y para el ajuste de romance.
+
+## Funciones / Features
+
+- Español e inglés, con cambio de idioma en mitad de la partida.
+- Editor visual: tarjetas con nombre y foto, tamaño de grupo configurable, nombres de casa editables, pegar una lista.
+- Reproducción evento a evento (botón, barra espaciadora, flecha → o tocar la historia), modo automático, saltar fase, ir al final.
+- Panel lateral con dos pestañas: participantes (nivel, inventario, pareja, bajas y recuerdos al tocarlos) y relaciones (parejas, amistades, rencores, guerras y alianzas entre casas).
+- Menú de ajustes: relaciones, memoria, romance (no / distinto género / libre), drama, letalidad, cómo se llevan al empezar y relaciones de partida (parejas, amigos, familia, rivales).
+- Efectos de sonido sintetizados con Web Audio (sin archivos), con botón para silenciar.
+- Clasificación final y botón para copiar la historia entera.
+- **Partidas guardadas**: guarda la configuración actual (participantes con foto, género y rasgos, universo, tamaño de grupo, nombres de casa y ajustes) con un nombre, y cárgala o bórrala cuando quieras. También se puede copiar como código (`MVS1:…`, sin fotos) para pasársela a otra persona, que la importa pegándola.
+- Todo se guarda en el navegador (localStorage). Sin servidor, sin cuentas.
+
+## Ejecutar en local / Run locally
+
+Usa módulos ES, así que hay que servirlo por HTTP (abrir el `index.html` con doble clic no funciona):
+
+```bash
+# con Python
+python -m http.server 8000
+# o con Node
+npx serve .
+```
+
+Luego abre <http://localhost:8000>.
+
+## Publicar en GitHub Pages / Deploy to GitHub Pages
+
+1. Sube el repositorio a GitHub.
+2. En **Settings → Pages**, elige **Deploy from a branch**, rama `main` y carpeta `/ (root)`.
+3. En un par de minutos estará en `https://<tu-usuario>.github.io/multiverse-simulator/`.
+
+## Estructura / Structure
+
+```
+index.html          Página y sprite de iconos
+css/styles.css      Estilos (un color de acento por universo)
+js/app.js           Interfaz: editor de participantes y reproductor
+js/engine.js        Motor de simulación (sin DOM)
+js/audio.js         Efectos de sonido con Web Audio
+js/i18n.js          Textos ES / EN
+js/traits.js        Rasgos de personalidad
+js/modes/           Un archivo por universo, relations.js (eventos de relaciones comunes) e index.js (registro)
+```
+
+## Añadir un universo / Adding a universe
+
+1. Copia `js/modes/arena.js` como `js/modes/<nuevo>.js`.
+2. Escribe sus plantillas con `T(fases, nº de actores, texto ES, texto EN, opciones)`:
+   - `{A}`, `{B}`, `{C}`, `{D}` son los participantes; `{hA}` es el grupo (casa) de `{A}`.
+   - `k: [1]` = cae `{B}`; `by: [0]` = la baja es de `{A}`.
+   - `get`, `need`, `use` = inventario · `al: "form" | "break"` = alianzas · `ally`, `same`, `diff`, `steal`, `hurt`.
+   - `side: [[1, 2]]` = esos actores deben ser del mismo bando (o `side: true`, todos) · `wound`, `heal`, `needWound` = heridas.
+   - `xp: [0]` = sube un nivel a `{A}` · `w` = peso (más alto, más frecuente) · `kind` = estilo de la tarjeta.
+   - `req(X, a, b)` y `fx(X, a, b, c, ev)` = condiciones y efectos a medida (afinidad, casas, memoria…). Mira `js/modes/casas.js`.
+   - Género en el texto: `{A:o}` → o/a/e · `{A:their}`, `{A:them}`, `{A:they}`, `{A:themselves}` en inglés.
+3. Define `phases(ronda)`, `groupName`, `sizes` y los textos de victoria.
+4. Regístralo en `js/modes/index.js` y añade su icono en `ICONS` de `js/app.js`.
+
+## Narración con IA / AI narration
+
+Ahora mismo los eventos salen de plantillas. Para generar eventos con IA **no pongas nunca una API key en el código del navegador**: en un repositorio público cualquiera podría copiarla. Lo correcto es un pequeño servidor intermedio (por ejemplo una Cloudflare Worker o una función de Vercel) que guarde la clave y limite el uso, y que la web llame a ese servidor.
+
+## Aviso / Disclaimer
+
+Proyecto independiente de fans. Los universos son originales y solo se inspiran en géneros populares; no tiene relación con ninguna saga, editorial ni estudio. Contiene violencia ficticia: recomendado a partir de 13 años.
+
+## Licencia / License
+
+[MIT](LICENSE)
