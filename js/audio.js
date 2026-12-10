@@ -28,12 +28,19 @@ function tone(freq, dur, { type = "sine", vol = 0.12, to = null, delay = 0 } = {
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
 
+const NOISE = new Map();
 function noise(dur, { vol = 0.2, freq = 800, delay = 0 } = {}) {
   const c = ac(); if (!c || muted) return;
   const t0 = c.currentTime + delay;
-  const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  // El ruido de cada duración se genera una sola vez y se reutiliza.
+  const key = Math.round(dur * 1000);
+  let buf = NOISE.get(key);
+  if (!buf) {
+    buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+    NOISE.set(key, buf);
+  }
   const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   src.buffer = buf; f.type = "lowpass"; f.frequency.value = freq; g.gain.value = vol;
   src.connect(f).connect(g).connect(c.destination);

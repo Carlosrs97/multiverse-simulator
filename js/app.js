@@ -44,6 +44,11 @@ const size = () => S.sizes[S.mode] || M().defSize;
 setMuted(!S.sound);
 
 /* ---------- avatares y textos ---------- */
+// Aclara u oscurece un color (en vez de aplicar un filtro CSS, que es caro de pintar).
+function shadeHex(hex, k) {
+  const n = parseInt(hex.slice(1), 16), f = (c) => Math.round(Math.max(0, Math.min(255, k >= 0 ? c + (255 - c) * k : c * (1 + k))));
+  return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => f(c).toString(16).padStart(2, "0")).join("");
+}
 const hue = (s) => { let h = 0; for (const c of s || "?") h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (s) => (s || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 function av(p, { dead = false, al = null } = {}) {
@@ -277,6 +282,8 @@ let game = null, idx = -1, timer = null, houses = [], tab = "people", openMem = 
 const isHead = (st) => st.type === "phase" || st.type === "recap" || st.type === "win";
 const P = (id) => game.P[id];
 const GM = () => MODES[game.mode];
+// Solo se toca el DOM si el contenido ha cambiado (evita redibujar el panel y el mapa en cada paso).
+const setHTML = (el, html) => { if (el._h === html) return false; el._h = html; el.innerHTML = html; return true; };
 // Nombre del "cierre" del mapa según el universo (tormenta o Invierno).
 const stormTx = (k, n) => { const o = game && GM().storm; if (!o) return tx({ lbl: "stormLbl", inStorm: "inStorm", brief: "briefStorm" }[k], n); const v = o[k]; return (typeof v === "function" ? v(n) : v)[S.lang]; };
 const gName = (g) => GM().groupName(g, houses)[S.lang];
@@ -454,7 +461,7 @@ function advance() {
   idx++;
   const st = game.steps[idx];
   if (isHead(st)) { renderHead(st); $("feed").innerHTML = headBody(st); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  else { appendItem(st, true); revealLast(); }
+  else { appendItem(st, true); requestAnimationFrame(revealLast); }
   if (st.type !== "win") $("pLeft").innerHTML = tx("left", st.left);
   renderSide(true); playSound(st); updateControls();
   if (idx === game.steps.length - 1) stopAuto();
@@ -505,16 +512,17 @@ function buildMap() {
         [0, 1].map((k) => `<g transform="translate(${X0 + 34 + k * 30} ${Y0 + 32 + k * 8})" opacity=".8">${BIO_ART[z.bio]}</g>`).join("")
       : [0, 1, 2].map((k) => { const x = X0 + 18 + seeded(i * 3 + k) * 64, y = Y0 + 28 + seeded(i * 7 + k) * 26; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
     const ground = z.bio === "lake" ? "#5f7f3a" : z.bio === "swamp" ? "#4c5f3c" : bio[z.bio].c;
-    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${ground}" style="filter:brightness(${(1 + shade).toFixed(2)})"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text></g>`;
+    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${shadeHex(ground, shade)}"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text></g>`;
   }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}" data-pid="${p.id}" aria-label="${esc(p.name)}"><g class="pdi"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text></g></g>`).join("");
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="--rows:${game.map.h}" role="img" aria-label="${esc(tx("mapLbl"))}">
+  // Dos capas: el mapa (casi estático) y los jugadores encima, para que moverlos no repinte todo el mapa.
+  box.innerHTML = `<div class="mapstage"><svg class="mapbase" viewBox="0 0 ${W} ${H}" style="--rows:${game.map.h}" role="img" aria-label="${esc(tx("mapLbl"))}">
     <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
     <g clip-path="url(#mapClip)">${zones}<path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
-    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
-    <g id="mapDots">${dots}</g></g></svg>
+    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/></g></svg>
+    <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g></svg></div>
     <div class="mtip" id="mapTip" hidden></div>
     <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
@@ -560,7 +568,7 @@ function mapTipHTML(target) {
   return null;
 }
 function bindMapHover() {
-  const box = $("mapBox"), svg = box.querySelector("svg"), tip = $("mapTip");
+  const box = $("mapBox"), svg = box.querySelector(".mapstage"), tip = $("mapTip");
   let last = null;
   const place = (e) => {
     const r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -632,24 +640,24 @@ function updateMap() {
     g.querySelector("circle").setAttribute("stroke", al != null ? ALLY_COLORS[al % 8] : "#0b0d12");
   });
   // Tumbas: dónde cayó cada uno.
-  $("mapGraves").innerHTML = Object.entries(graves).map(([z, ps]) => {
+  setHTML($("mapGraves"), Object.entries(graves).map(([z, ps]) => {
     const Z = game.map.zones[z];
     return ps.slice(0, 8).map((p, k) => `<g class="grave" transform="translate(${Z.x * 100 + 92 - (k % 8) * 10} ${Z.y * 100 + 26})"><path d="M-3.5 0V-6a3.5 3.5 0 0 1 7 0V0Z" fill="#c9ced8" stroke="#0b0d12" stroke-width="1"/><title>${esc(tx("graveOf", p.name))}</title></g>`).join("");
-  }).join("");
+  }).join(""));
   const perZone = {};
-  $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner, castle]) => {
+  setHTML($("mapBases"), m.b.map(([id, z, members, alive, owner, castle]) => {
     const Z = game.map.zones[z], k = (perZone[z] = (perZone[z] || 0) + 1) - 1;
     const x = Z.x * 100 + 14 + k * 20, y = Z.y * 100 + 36;
     const names = castle ? gName(owner) : members.map((i) => P(i).name).join(", ");
     const shape = castle ? "M-11 10 V-4 H-8 V-8 H-5 V-4 H-2 V-8 H2 V-4 H5 V-8 H8 V-4 H11 V10 Z" : "M-10 2 L0 -9 L10 2 V10 H-10 Z";
     const title = castle ? `${GM().castleName[S.lang]} · ${names}` : tx(alive ? "baseOf" : "baseRuin", names);
     return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="${shape}" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(title)}</title></g>`;
-  }).join("");
+  }).join(""));
   // Caminantes: hasta 6 por zona (los que fueron participantes, con sus iniciales).
   if (m.w) {
     const per = {};
     for (const w of m.w) (per[w[0]] = per[w[0]] || []).push(w[1]);
-    $("mapWalk").innerHTML = Object.entries(per).map(([zz, list]) => {
+    setHTML($("mapWalk"), Object.entries(per).map(([zz, list]) => {
       const Z = game.map.zones[zz];
       list.sort((a, b) => b - a);
       const shown = list.slice(0, 6).map((of, k) => {
@@ -657,7 +665,7 @@ function updateMap() {
         return of >= 0 ? `<g class="walk risen" transform="translate(${x} ${y - 2})"><circle r="6"/><text y="2.6">${esc(initials(P(of).name).slice(0, 1))}</text></g>` : `<g class="walk" transform="translate(${x} ${y - 1})"><circle r="5"/></g>`;
       }).join("");
       return shown + (list.length > 6 ? `<text class="walkn" x="${Z.x * 100 + 66}" y="${Z.y * 100 + 96}">+${list.length - 6}</text>` : "");
-    }).join("");
+    }).join(""));
   }
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
   const hl = $("mapHl");
@@ -811,24 +819,24 @@ function renderSide(fresh) {
   updateMap();
   const st = game.steps[idx], s = st.s, prevS = fresh && idx > 0 ? game.steps[idx - 1].s : s, m = GM();
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  $("rLeft").innerHTML = tx("left", st.left);
-  if (tab === "stats") { $("sideBody").innerHTML = statsHTML(st); bindCharts(); return; }
+  setHTML($("rLeft"), tx("left", st.left));
+  if (tab === "stats") { if (setHTML($("sideBody"), statsHTML(st))) bindCharts(); return; }
   if (tab === "rel") {
     const groups = [["couple", tx("couples")], ["friend", tx("friendships")], ["enemy", tx("grudges")]];
     const al = new Map();
     game.P.forEach((p) => { const [alive, , a] = s.p[p.id]; if (alive && a != null) { if (!al.has(a)) al.set(a, []); al.get(a).push(p); } });
     const alliances = al.size ? [...al].map(([id, ps]) => allianceCard(tx("alliance", id + 1), ALLY_COLORS[id % 8], ps, s)).join("") : `<p class="none">${esc(tx("noAlliances"))}</p>`;
     const hsHTML = game.teams ? `<h4>${esc(tx(game.houses ? "houseWars" : "teamWars"))}</h4>${houseRows(s, "war")}<h4>${esc(tx(game.houses ? "houseAllies" : "teamAllies"))}</h4>${houseRows(s, "ally")}` : "";
-    $("sideBody").innerHTML = hsHTML + (game.cfg.rel ? groups.map(([k, label]) => {
+    setHTML($("sideBody"), hsHTML + (game.cfg.rel ? groups.map(([k, label]) => {
       const rows = s.r.filter((r) => r[2] === k);
       return `<h4>${esc(label)} <small>${rows.length}</small></h4>${rows.length ? rows.map(relRow).join("") : `<p class="none">${esc(tx("noneYet"))}</p>`}`;
-    }).join("") : `<p class="none">${esc(tx("relOff"))}</p>`) + `<h4>${esc(tx("alliances"))}</h4><div class="alls">${alliances}</div>`;
+    }).join("") : `<p class="none">${esc(tx("relOff"))}</p>`) + `<h4>${esc(tx("alliances"))}</h4><div class="alls">${alliances}</div>`);
     return;
   }
   const hide = !!S.hideDead, nDead = game.P.filter((p) => !s.p[p.id][0]).length;
   const groups = [...new Set(game.P.map((p) => p.g))].filter((g) => !hide || game.P.some((p) => p.g === g && s.p[p.id][0]));
   const bar = `<div class="sidebar-tools"><button type="button" class="chip hide-dead${hide ? " on" : ""}" data-hidedead aria-pressed="${hide}">${icon(hide ? "x" : "users")}<span>${esc(tx(hide ? "showDead" : "hideDead", nDead))}</span></button></div>`;
-  $("sideBody").innerHTML = bar + groups.map((g) => {
+  setHTML($("sideBody"), bar + groups.map((g) => {
     const mem = game.P.filter((p) => p.g === g && (!hide || s.p[p.id][0])).sort((a, b) => s.p[b.id][0] - s.p[a.id][0]);
     const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
     return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
@@ -840,13 +848,13 @@ function renderSide(fresh) {
       const open = openMem === p.id;
       return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;
     }).join("")}</div>`;
-  }).join("");
+  }).join(""));
 }
 function updateControls() {
   const end = idx >= game.steps.length - 1;
   for (const id of ["next", "auto", "skip", "toEnd"]) $(id).hidden = end;
   $("copy").hidden = $("again").hidden = !end;
-  $("auto").innerHTML = timer ? `${icon("pause")}<span class="lbl">${esc(tx("pause"))}</span>` : `${icon("play")}<span class="lbl">${esc(tx("auto"))}</span>`;
+  setHTML($("auto"), timer ? `${icon("pause")}<span class="lbl">${esc(tx("pause"))}</span>` : `${icon("play")}<span class="lbl">${esc(tx("auto"))}</span>`);
   $("auto").setAttribute("aria-label", tx(timer ? "pause" : "auto"));
 }
 function stopAuto() { if (timer) { clearInterval(timer); timer = null; } if (game) updateControls(); }
