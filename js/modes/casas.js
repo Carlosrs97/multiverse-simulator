@@ -4,6 +4,7 @@
 // batalla; las aliadas casi nunca se atacan. Gana la última casa con miembros
 // vivos y gobierna su miembro con más bajas.
 import { T, L } from "../engine.js";
+import { COURT } from "./extra.js";
 
 export const HOUSES = ["Ardent","Vorne","Halcyra","Duskmere","Ravelle","Thornwick","Myrrow","Coldharbor","Ashgrove","Valtier","Greymar","Oskaren","Brightwater","Kestrel","Umberlay","Saltmoor","Ironvale","Wyndell","Blackmere","Corvane","Elsworth","Fenhollow","Goldspire","Harrowgate"];
 const SEASONS = [["Primavera","Spring"],["Verano","Summer"],["Otoño","Autumn"],["Invierno","Winter"]];
@@ -223,7 +224,7 @@ const EVENTS = [
 
 export const casas = {
   id: "casas",
-  T: EVENTS,
+  T: [...EVENTS, ...COURT],
   houses: true,
   ramp: 0.04,
   sizes: [2, 3, 4, 5, 6],

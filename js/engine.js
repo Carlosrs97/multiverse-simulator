@@ -61,6 +61,9 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let storm = null;
   const bases = [];
+  // Historias que duran varios días (enfermedades, celos, rivalidades…): ver js/modes/arcs.js.
+  const ARCS = extra.arcs || {};
+  const arcs = [];
   // Guerra de casas en el mapa: dueño de cada zona (número de casa, o -1 si no tiene señor).
   const terr = [];
   // Apocalipsis zombi: caminantes en el mapa (los nuevos y los que fueron participantes).
@@ -196,7 +199,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     return out;
   };
   const snap = () => ({
-    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0, p.immune ? 1 : 0]),
+    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0, p.immune ? 1 : 0, p.ill || 0, arcs.filter((a) => !a.done && a.ids[0] === p.id && ARCS[a.type].tag).map((a) => a.type)]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
     m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), w: walkers.filter((w) => w.alive).map((w) => [w.z, w.of == null ? -1 : w.of]), t: M.territory ? terr.slice() : null, st: M.noStorm ? null : [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
@@ -204,7 +207,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   });
   const allied = (a, b) => a.al != null && a.al === b.al;
   // Estado físico de 0 (bien) a ~6 (crítico): heridas, hambre y sed suman.
-  function cond(p) { return Math.round((p.wounds * 1.2 + Math.max(0, p.hunger - 2) * 0.7 + Math.max(0, p.thirst - 2) * 1) * 10) / 10; }
+  function cond(p) { return Math.round((p.wounds * 1.2 + Math.max(0, p.hunger - 2) * 0.7 + Math.max(0, p.thirst - 2) * 1 + (p.ill ? 1 + (p.illStage || 0) * 0.5 : 0)) * 10) / 10; }
   // Mismo bando: aliados, o en casas, misma casa o casas aliadas.
   const sameSide = (a, b) => allied(a, b) || (TEAMS && (a.g === b.g || HS.get(pk(a.g, b.g)) === "ally"));
   // ¿Pueden enfrentarse a muerte sin que sea una traición?
@@ -218,6 +221,16 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   // Zona fronteriza de la casa a que linda con la casa b (o con cualquiera si b es null).
   const border = (ga, gb) => terr.map((o, z) => z).filter((z) => terr[z] === ga && !bases.some((x) => x.castle && x.alive && x.z === z) && MAP.adj[z].some((n) => (gb == null ? terr[n] !== ga : terr[n] === gb)));
   Object.assign(X, {
+    // Empieza una historia larga con estas personas (la primera es la protagonista).
+    startArc: (type, ps, data = {}) => {
+      if (!ARCS[type] || !ps[0] || arcs.some((a) => !a.done && a.type === type && a.ids[0] === ps[0].id)) return false;
+      if (ARCS[type].modes && !ARCS[type].modes.includes(M.id)) return false;
+      arcs.push({ type, ids: ps.map((p) => p.id), step: 0, wait: 1 + ri(2), data });
+      if (ARCS[type].onStart) ARCS[type].onStart(ps, data);
+      return true;
+    },
+    inArc: (p, type) => arcs.some((a) => !a.done && a.type === type && a.ids.includes(p.id)),
+    ill: (p) => !!p.ill,
     lands: (p) => (M.territory ? landsOf(p.g) : 0),
     ownsHere: (p) => M.territory && terr[p.z] === p.g,
     landHere: (p) => (M.territory ? terr[p.z] : -1),
@@ -691,6 +704,48 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     cur = null;
   }
 
+  // ---- historias que duran varios días ----
+  // Cada fase: pueden empezar historias nuevas (según lo que esté pasando) y las abiertas avanzan
+  // un paso; cada paso es un evento y el final depende de lo que haya ocurrido entre medias.
+  function arcUpkeep(ph, dead) {
+    const types = Object.keys(ARCS);
+    if (!types.length) return;
+    const ctx = {
+      X, M, MAP, cfg, lethal: lethalMul, round: r,
+      has, pick, rnd: Math.random, R: (a, b) => R[a.id][b.id],
+      alive, near: (p) => alive().filter((q) => q !== p && (!MAP || q.z === p.z)),
+      sameSide, canFight, mood: moodBy, give, power, leave, zones: MAP ? MAP.zones.length : 0, house: (p) => H[p.g],
+      start: (type, ps, data) => X.startArc(type, ps, data)
+    };
+    // 1) Historias nuevas (como mucho dos por fase, con un tope de historias abiertas).
+    let started = 0;
+    if (arcs.filter((a) => !a.done).length < Math.max(3, alive().length / 3))
+      for (const type of shuffle(types)) {
+        if (started >= 2) break;
+        const A = ARCS[type];
+        if (!A.spawn || (A.modes && !A.modes.includes(M.id))) continue;
+        const ps = A.spawn(ctx);
+        if (ps && X.startArc(type, ps.ps || ps, ps.data || {})) started++;
+      }
+    // 2) Avanzan las abiertas.
+    let shown = 0;
+    for (const arc of shuffle(arcs.filter((a) => !a.done))) {
+      if (over() || shown >= 4) break;
+      const A = ARCS[arc.type], ps = arc.ids.map((i) => P[i]);
+      if (!ps[0].alive || (A.needAll && ps.some((p) => !p.alive))) { arc.done = true; if (A.onEnd) A.onEnd(ps, arc); continue; }
+      if (--arc.wait > 0) continue;
+      const out = A.step(arc, ps, ctx);
+      if (!out) { arc.done = true; if (A.onEnd) A.onEnd(ps, arc); continue; }
+      arc.step++;
+      const ev = cur = base((out.ids || [ps[0]]).filter((p) => p.alive || (out.kill || []).includes(p)), out.text);
+      ev.kind = out.kind || "arc"; ev.arc = arc.type; if (MAP) ev.z = ps[0].z; if (out.x != null) ev.x = out.x.id ?? out.x;
+      if (out.fx) out.fx(X, ev);
+      for (const v of out.kill || []) if (v.alive && alive().length > 1 && !over()) { kill(v, out.killer || null, ph, ev, dead); if (out.killer) out.killer.kills++; if (!ev.ids.includes(v.id)) ev.ids.push(v.id); }
+      steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; shown++;
+      if (out.end) { arc.done = true; if (A.onEnd) A.onEnd(ps, arc); } else arc.wait = out.wait || 1 + ri(2);
+    }
+  }
+
   // ---- política entre casas ----
   // Empiezan en paz; cada estación puede estallar una guerra o firmarse un pacto.
   function houseDiplomacy(ph) {
@@ -1024,7 +1079,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         moveAll();
         // Tras marchar, los ejércitos enemigos que coinciden chocan y se reparten las tierras.
         if (ph.id !== "b" && !over()) { battles(ph, dead); territoryUpkeep(ph); }
-        zombieUpkeep(ph, dead); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead);
+        zombieUpkeep(ph, dead); upkeep(ph, dead); if (!over()) arcUpkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead);
       }
       // Una reunión (la boda): todo el mundo acude al mismo sitio y después vuelve a casa.
       const homes = new Map();

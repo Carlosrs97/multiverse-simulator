@@ -1,7 +1,7 @@
 // Interfaz: editor de participantes, ajustes y reproductor de la partida.
 import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
 import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
-import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE } from "./modes/index.js";
+import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted } from "./audio.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
@@ -88,6 +88,8 @@ function healthHTML(p, t) {
   const bits = [];
   // Necesidades en palabras (no con iconos de objetos, para no confundirlas con lo que lleva encima).
   const nd = tx("needs");
+  if (t[14] && ILLNESS[t[14]]) bits.push(`<span class="need" style="--hc:#c58cff">${esc(ILLNESS[t[14]][S.lang])}</span>`);
+  for (const a of t[15] || []) if (ARC_TAGS[a]) bits.push(`<span class="need" style="--hc:#ff9ec4">${esc(ARC_TAGS[a][S.lang])}</span>`);
   if (t[13]) bits.push(`<span class="need" style="--hc:#7fe0ff">${esc(nd.immune)}</span>`);
   if (t[11]) bits.push(`<span class="need bit" style="--hc:#b6ff5c">${esc(nd.bitten)}</span>`);
   if (wounds) bits.push(`<span class="need" style="--hc:#ff7a6b">${esc(nd.wounds(wounds))}</span>`);
@@ -337,6 +339,8 @@ function evHTML(st, fresh) {
   })() : "";
   const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
+    ev.kind === "rare" ? `<span class="tag comic-tag rare-tag">${icon("star")}<span>${esc(tx("rareTag"))}</span></span>` : "",
+    ev.arc && ARC_NAMES[ev.arc] ? `<span class="tag arc-tag"><span>${esc(tx("arcTag", ARC_NAMES[ev.arc][S.lang]))}</span></span>` : "",
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
     ev.kind === "stupid" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("stupidTag"))}</span></span>` : "",
     ...ev.loot.map((k) => itemTag(k, tx("loots"))),
@@ -920,7 +924,7 @@ function startGame(cast) {
   houses = S.houses.slice(); openMem = null;
   // Todos los universos se juegan con mapa.
   const PM = M().mapVariant ? MODES[M().mapVariant] : M();
-  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE });
+  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS });
   idx = -1; $("toast").textContent = "";
   buildMap();
   $("setup").hidden = $("startbar").hidden = true;
@@ -1117,4 +1121,4 @@ applyLang();
 // Anuncios y botón de privacidad: solo si AdSense está configurado en js/ads.js.
 initAds(tx("adLabel"));
 if (adsOn()) { $("privacyChoices").hidden = false; $("privacyChoices").addEventListener("click", openPrivacyChoices); }
-window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE };
+window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE, ARCS };

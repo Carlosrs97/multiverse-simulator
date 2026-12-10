@@ -6,6 +6,7 @@
 //   ally: todos los actores deben ser aliados · same: traición (aliados o mismo distrito)
 //   steal: {A} se queda con lo de {B}
 import { T, L } from "../engine.js";
+import { COMMON } from "./extra.js";
 
 // pow = cuánto suma en un enfrentamiento. use = para qué sirve (se muestra al pasar el cursor).
 export const ITEMS = {
@@ -365,7 +366,7 @@ const EVENTS = [
 
 export const arena = {
   id: "arena",
-  T: EVENTS,
+  T: [...EVENTS, ...COMMON],
   items: ITEMS,
   pack: PACK,
   ramp: 0.03,
