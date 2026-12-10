@@ -13,3 +13,4 @@ export const MODES = { arena, casas, zombis, mapa, casasMapa };
 export { REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./relations.js";
 export { FINALE } from "./finale.js";
 export { ARCS, ARC_TAGS, ARC_NAMES, ILLNESS } from "./arcs.js";
+export * as COMP from "./companions.js";

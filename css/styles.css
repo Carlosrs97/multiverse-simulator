@@ -605,3 +605,35 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 
 .rare-tag{--tc:#c58cff;color:#d9b8ff;border-color:rgba(197,140,255,.45)}
 .arc-tag{color:#ffb3d1;border:1px solid rgba(255,158,196,.45);background:rgba(255,158,196,.08)}
+
+/* Mascotas, estrategias y criaturas */
+.need.pet{display:inline-flex;align-items:center;gap:3px}
+.need.pet .ico{width:12px;height:12px}
+.need.pet.myth{box-shadow:0 0 10px -2px var(--hc);font-weight:800}
+.need.strat{border-style:dashed}
+.myth-tag{color:#ffb3ff;border-color:rgba(255,150,255,.5);background:linear-gradient(90deg,rgba(255,120,255,.14),rgba(120,180,255,.14))}
+.ev.myth{border-color:rgba(255,150,255,.55);background:radial-gradient(circle at 0 50%,rgba(200,120,255,.18),transparent 60%),var(--panel)}
+.ev.myth.new{animation:rise .35s ease both,mythGlow 1.6s .3s ease}
+@keyframes mythGlow{30%{box-shadow:0 0 40px -4px rgba(255,150,255,.7)}}
+.pet-tag{color:#d9a066}
+.ev.tame{border-color:rgba(217,160,102,.55)}
+.ev.plan{border-style:dashed}
+
+/* Podios */
+.pods{margin-top:28px}
+.pods h4{display:flex;align-items:center;gap:8px;font:700 22px var(--fd);margin:0}
+.pods>p{color:var(--mute);margin:4px 0 14px;font-size:14px}
+.podgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.pod{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--pc);border-radius:var(--r);padding:12px}
+.pod>b{display:flex;align-items:center;gap:6px;color:var(--pc);font:700 15px var(--fd);margin-bottom:8px}
+.pod>b .ico{width:18px;height:18px}
+.pod ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pod li{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.pod li em{font:700 13px var(--fd);font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--mc);color:#1a1206}
+.pod li .av{--s:30px}
+.pod li:first-child .av{--s:36px;box-shadow:0 0 0 2px var(--mc)}
+.pod .pn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pv{font:700 16px var(--fd);color:var(--pc)}
+body[data-mode=casas] .pod{background:linear-gradient(#f2e4c0,#e6d1a2);color:#2b1a0d;border-color:#8a6a3c}
+body[data-mode=casas] .pods h4{color:#ead9b0}
+body[data-mode=casas] .pod>b,body[data-mode=casas] .pod .pv{filter:brightness(.55) saturate(1.5)}

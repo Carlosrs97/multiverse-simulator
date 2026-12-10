@@ -30,6 +30,17 @@ export const COMMON = [
   T("d",1,"{A} encuentra una cámara de fotos antigua con un carrete lleno. Las fotos son de este mismo sitio.","{A} finds an old camera with a full roll of film. The photos are of this very place.",{kind:"rare",w:0.12}),
   T("n",1,"Una aurora tiñe el cielo de verde. {A} se queda mirándola hasta el amanecer.","An aurora paints the sky green. {A} watches it until dawn.",{kind:"rare",w:0.15}),
 
+  // ---- objetos legendarios: rarísimos ----
+  T("d",1,"{A} levanta una losa suelta y encuentra algo que nadie debería haber dejado ahí.","{A} lifts a loose slab and finds something nobody should have left there.",{get:"legend",kind:"rare",w:0.06}),
+  T("d",1,"{A} encuentra un arma extraordinaria en manos de un esqueleto. Ya no la va a necesitar.","{A} finds an extraordinary weapon in a skeleton's hands. It won't be needing it.",{get:"crossbow",kind:"rare",w:0.07}),
+  T("d",1,"Entre los escombros, {A} encuentra una protección casi intacta. Le queda como un guante.","In the rubble, {A} finds nearly intact protective gear. Fits like a glove.",{get:"armor",kind:"rare",w:0.07}),
+  T("n",1,"{A} encuentra una prenda extraña que se confunde con todo lo que tiene alrededor.","{A} finds a strange garment that blends into everything around it.",{get:"cloak",kind:"rare",w:0.07}),
+  T("d",1,"{A} encuentra un objeto antiguo que brilla débilmente. Siente que le protege.","{A} finds an ancient object that glows faintly. {A:they} feels it's protecting {A:them}.",{get:"amulet",kind:"rare",w:0.06}),
+  T("d",1,"{A} encuentra un frasco sellado con un líquido que no se parece a nada. La etiqueta promete milagros.","{A} finds a sealed vial of liquid like nothing else. The label promises miracles.",{get:"elixir",kind:"rare",w:0.07}),
+  T("n",1,"{A} tropieza en la oscuridad con una caja. Dentro hay algo para ver de noche.","{A} trips over a box in the dark. Inside is something to see at night with.",{get:"nightvision",kind:"rare",w:0.07}),
+  T("d",2,"{A} y {B} encuentran a la vez un objeto legendario. Solo uno se lo puede llevar: gana {A}.","{A} and {B} find a legendary item at the same time. Only one can take it: {A} wins.",{get:"legend",kind:"rare",w:0.04,fx:(X,a,b)=>X.add(b,a,-25)}),
+  T("d",2,"{A} encuentra un objeto legendario y se lo regala a {B}.","{A} finds a legendary item and gives it to {B}.",{req:(X,a,b)=>X.sameSide(a,b)||X.partners(a,b),kind:"rare",w:0.05,fx:(X,a,b)=>{X.give(b,"armor");X.add(b,a,30)}}),
+
   // ---- momentos cómicos ----
   T("d",1,"{A} intenta pescar con las manos durante dos horas. Pesca una bota.","{A} tries to catch fish by hand for two hours. Catches a boot.",{kind:"comic"}),
   T("d",1,"{A} se pasa la mañana intentando encender fuego. Cuando lo consigue, empieza a llover.","{A} spends the morning trying to light a fire. The moment it works, it starts raining.",{kind:"comic"}),

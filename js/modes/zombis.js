@@ -9,11 +9,13 @@
 // En el texto, {Z} es la zona donde pasa el evento.
 import { T, L } from "../engine.js";
 import { ITEMS } from "./arena.js";
+import { specialItems } from "./companions.js";
 import { mapa, genMap } from "./mapa.js";
 
 // Los mismos objetos, con nombres de apocalipsis.
 const Z_ITEMS = {
   ...ITEMS,
+  ...specialItems("zombis"),
   bow: { ...ITEMS.bow, es: "Ballesta", en: "Crossbow", use: L("Silenciosa: abate caminantes sin atraer a más.", "Silent: takes down walkers without drawing more.") },
   spear: { ...ITEMS.spear, es: "Machete", en: "Machete", use: L("Para caminantes cuerpo a cuerpo.", "For walkers up close.") },
   axe: { ...ITEMS.axe, es: "Hacha", en: "Axe", use: L("Abre cráneos y puertas; también sirve para amputar.", "Splits skulls and doors; also used to amputate.") },

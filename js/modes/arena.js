@@ -7,6 +7,7 @@
 //   steal: {A} se queda con lo de {B}
 import { T, L } from "../engine.js";
 import { COMMON } from "./extra.js";
+import { specialItems } from "./companions.js";
 
 // pow = cuánto suma en un enfrentamiento. use = para qué sirve (se muestra al pasar el cursor).
 export const ITEMS = {
@@ -24,6 +25,7 @@ export const ITEMS = {
   binoculars: { es: "Prismáticos",     en: "Binoculars",     c: "#9fd8cb", use: L("Ver venir emboscadas y vigilar a otros.", "Spot ambushes coming and watch others.") },
   poison:     { es: "Veneno",          en: "Poison",         c: "#a4e04f", use: L("Envenenar el agua o la comida de alguien.", "Poison someone's water or food.") },
   flare:      { es: "Bengala",         en: "Flare",          c: "#ff4b6e", use: L("Pedir ayuda a los patrocinadores… y delatarse.", "Call sponsors for help… and give yourself away.") },
+  ...specialItems("arena"),
   explosives: { es: "Explosivos",      en: "Explosives",     c: "#ffd23f", use: L("Trampas devastadoras y volar bases.", "Devastating traps and blowing up bases.") }
 };
 const PACK = ["water", "food", "rope", "medkit", "torch", "sleepingbag", "binoculars", "flare", "shield", "bow", "knife"];

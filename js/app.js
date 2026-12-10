@@ -1,7 +1,7 @@
 // Interfaz: editor de participantes, ajustes y reproductor de la partida.
 import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
 import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
-import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS } from "./modes/index.js";
+import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS, COMP } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted, ambient } from "./audio.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
@@ -88,6 +88,8 @@ function healthHTML(p, t) {
   const bits = [];
   // Necesidades en palabras (no con iconos de objetos, para no confundirlas con lo que lleva encima).
   const nd = tx("needs");
+  if (t[16]) { const pp = COMP.PETS[t[16][0]]; if (pp) bits.push(`<span class="need pet${pp.myth ? " myth" : ""}" style="--hc:${pp.c}" title="${esc(pp[S.lang])}">${icon("paw")}${esc(t[16][1])} · ${esc(pp[S.lang])}</span>`); }
+  if (t[17]) { const [base0, plan] = t[17], sb = COMP.STRATS[base0], sp = COMP.STRATS[plan]; if (sb) bits.push(`<span class="need strat" style="--hc:${(sp || sb).c}" title="${esc((sp || sb).d[S.lang])}">${esc(sb[S.lang])}${sp && plan !== base0 ? " → " + esc(sp[S.lang]) : ""}</span>`); }
   if (t[14] && ILLNESS[t[14]]) bits.push(`<span class="need" style="--hc:#c58cff">${esc(ILLNESS[t[14]][S.lang])}</span>`);
   for (const a of t[15] || []) if (ARC_TAGS[a]) bits.push(`<span class="need" style="--hc:#ff9ec4">${esc(ARC_TAGS[a][S.lang])}</span>`);
   if (t[13]) bits.push(`<span class="need" style="--hc:#7fe0ff">${esc(nd.immune)}</span>`);
@@ -339,6 +341,12 @@ function evHTML(st, fresh) {
   })() : "";
   const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
+    ev.kind === "myth" ? `<span class="tag myth-tag">${icon("star")}<span>${esc(tx("mythTag"))}</span></span>` : "",
+    ev.kind === "tame" && ev.petAct ? `<span class="tag pet-tag">${icon("paw")}<span>${esc(tx("tameTag", P(ev.petAct[0]).name, COMP.PETS[ev.petAct[1]][S.lang]))}</span></span>` : "",
+    ev.petLost ? `<span class="tag" style="color:#c78bff">${icon("paw")}<span>${esc(tx("petLostTag", ev.petLost[2]))}</span></span>` : "",
+    ev.pet ? `<span class="tag pet-tag">${icon("paw")}<span>${esc(tx("adoptTag", P(ev.pet[0]).name, ev.pet[2]))}</span></span>` : "",
+    ev.plan && COMP.STRATS[ev.plan[1]] ? `<span class="tag plan-tag" style="color:${COMP.STRATS[ev.plan[1]].c}">${icon("scroll")}<span>${esc(tx("planTag", COMP.STRATS[ev.plan[1]][S.lang]))}</span></span>` : "",
+    ev.saver != null ? `<span class="tag" style="color:#5fd38a">${icon("shield")}<span>${esc(tx("savedTag", P(ev.saver).name))}</span></span>` : "",
     ev.kind === "rare" ? `<span class="tag comic-tag rare-tag">${icon("star")}<span>${esc(tx("rareTag"))}</span></span>` : "",
     ev.arc && ARC_NAMES[ev.arc] ? `<span class="tag arc-tag"><span>${esc(tx("arcTag", ARC_NAMES[ev.arc][S.lang]))}</span></span>` : "",
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
@@ -378,7 +386,52 @@ function winHTML(st) {
   const f = (s) => fillText(s, { A: w }, (p) => gName(p.g));
   const team = game.teams && !game.houses && m.winTeam;
   return `<div class="win">${conf}${av(w)}<h3>${f((team ? m.winTeam : m.win)[S.lang])}</h3><p>${f((team ? m.winTeamSub : m.winSub)[S.lang])}</p>${w.traits.length ? `<div class="wtr">${traitChips(w.traits)}</div>` : ""}</div>
-    <table class="rank"><thead><tr><th class="n">${tx("place")}</th><th>${tx("name")}</th><th>${tx("result")}</th><th class="n">${tx("kills")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <table class="rank"><thead><tr><th class="n">${tx("place")}</th><th>${tx("name")}</th><th>${tx("result")}</th><th class="n">${tx("kills")}</th></tr></thead><tbody>${rows}</tbody></table>${podiums(st)}`;
+}
+// Podios: quién ha destacado en qué, contado a partir de lo que ha pasado en la historia.
+const PODS = [
+  ["kills", "sword", "#ff6b5b", "Más bajas", "Most kills"],
+  ["friends", "users", "#5fd38a", "Más amigos", "Most friends"],
+  ["love", "heart", "#ff5fa2", "Más romances", "Most romances"],
+  ["allies", "link", "#6fc2ff", "Más alianzas", "Most alliances"],
+  ["saver", "shield", "#9fd8cb", "Ángel de la guarda", "Guardian angel"],
+  ["escapes", "star", "#ffd23f", "Se libró de la muerte", "Cheated death"],
+  ["finder", "binoculars", "#c98b4a", "Mejor buscador", "Best scavenger"],
+  ["generous", "food", "#7ed46b", "Más generoso", "Most generous"],
+  ["tamer", "paw", "#d9a066", "Amigo de los animales", "Animal friend"],
+  ["levels", "trophy", "#e8b84a", "Más ha crecido", "Grew the most"],
+  ["traitor", "broken", "#c78bff", "Más traicionero", "Most treacherous"],
+  ["comic", "star", "#ffd83d", "Payaso de la partida", "Class clown"],
+  ["travel", "globe", "#17c9b4", "Trotamundos", "Globetrotter"]
+];
+function podiums(st) {
+  const n = game.P.length, c = Object.fromEntries(PODS.map(([k]) => [k, new Array(n).fill(0)]));
+  const first = game.steps[0].s;
+  for (let i = 0; i < n; i++) { c.kills[i] = st.s.p[i][1]; c.levels[i] = st.s.p[i][5] - first.p[i][5]; }
+  for (const step of game.steps) {
+    if (step.type !== "ev") continue;
+    const ev = step.ev, a = ev.ids[0];
+    for (const [x, y, k] of ev.rel || []) { if (k === "friend") { c.friends[x]++; c.friends[y]++; } if (k === "couple") { c.love[x]++; c.love[y]++; } }
+    if (ev.al != null) for (const id of ev.ids) c.allies[id]++;
+    if (ev.saver != null) c.saver[ev.saver]++;
+    if (ev.kind === "escape" && ev.ids.length) c.escapes[ev.ids.length === 1 ? a : ev.ids[1]]++;
+    if (ev.revive) c.escapes[a]++;
+    if (a != null) c.finder[a] += (ev.got || []).length + (ev.loot || []).length + (ev.stolen || []).length;
+    if (ev.kind === "relief" && ev.ids.length === 2 && (ev.used || []).length) c.generous[a]++;
+    if (ev.tamed) c.tamer[ev.petAct[0]]++;
+    if (ev.pet) c.tamer[ev.pet[0]]++;
+    if (ev.kind === "betray" && a != null) c.traitor[a]++;
+    if ((ev.kind === "comic" || ev.kind === "stupid") && a != null) c.comic[a]++;
+    if (ev.kind === "travel") for (const id of ev.ids) c.travel[id]++;
+  }
+  const medal = ["#ffd23f", "#c9ced8", "#d08a4a"];
+  const cards = PODS.map(([k, ic, col, es, en]) => {
+    const top = c[k].map((v, i) => [i, v]).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    if (!top.length) return "";
+    return `<div class="pod" style="--pc:${col}"><b>${icon(ic)}<span>${esc(S.lang === "es" ? es : en)}</span></b><ol>${top.map(([i, v], r) => `<li style="--mc:${medal[r]}"><em>${r + 1}</em>${av(P(i), { dead: !st.s.p[i][0] })}<span class="pn">${esc(P(i).name)}</span><span class="pv">${v}</span></li>`).join("")}</ol></div>`;
+  }).filter(Boolean);
+  if (!cards.length) return "";
+  return `<section class="pods"><h4>${icon("trophy")}<span>${esc(tx("podTitle"))}</span></h4><p>${esc(tx("podSub"))}</p><div class="podgrid">${cards.join("")}</div></section>`;
 }
 const itemHTML = (st, fresh) => (st.type === "ev" ? evHTML(st, fresh) : st.type === "fallen" ? fallenHTML(st, fresh) : "");
 
@@ -463,6 +516,10 @@ function playSound(st) {
   if (st.type === "fallen") return GM().deathSfx === "bell" ? sfx.bell() : sfx.cannon();
   if (st.type === "recap") return st.ids.length ? null : sfx.tick();
   const ev = st.ev, rels = ev.rel.map((r) => r[2]);
+  if (ev.kind === "myth") return sfx.roar();
+  if (ev.tamed || ev.kind === "tame") return sfx.tame();
+  if (ev.kind === "escape" || ev.saver != null) return sfx.escape();
+  if (ev.kind === "plan") return sfx.plan();
   if (ev.kind === "revenge") { sfx.betray(); return sfx.hit(); }
   if (ev.kind === "duel") return sfx.hit();
   if (ev.battle) return ev.battle.stage === "start" ? sfx.horn() : sfx.clash();
@@ -578,6 +635,7 @@ function mapTipHTML(target) {
     return `<div class="mt-h">${av(p, { al: t[2] })}<div><b>${esc(p.name)}</b><small>${esc(gName(p.g))} · ${esc(z.name[S.lang])}</small></div></div>
       <div class="mt-r"><span class="lv">${esc(tx("lvShort", lv))}</span>${kills ? `<span class="k">${esc(tx("killsN", kills))}</span>` : ""}${moodHTML(p, t[10])}${healthHTML(p, t)}</div>
       ${p.traits.length ? `<div class="mt-r">${traitChips(p.traits, "sm")}</div>` : ""}
+      ${t[17] && COMP.STRATS[t[17][1]] ? `<div class="mt-r"><small>${esc(COMP.STRATS[t[17][1]].d[S.lang])}</small></div>` : ""}
       ${partner != null && s.p[partner][0] ? `<div class="mt-r pt">${icon("heart")}${esc(P(partner).name)}</div>` : ""}
       ${inv.length ? `<div class="mt-r inv">${supHTML(inv, items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it]) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}</i>` : "").join("")}<small>${esc(invGroups(inv).map(([it, n]) => (items[it] ? items[it][S.lang] : it) + (n > 1 ? " ×" + n : "")).join(", "))}</small></div>` : ""}`;
   }
@@ -924,7 +982,7 @@ function startGame(cast) {
   houses = S.houses.slice(); openMem = null;
   // Todos los universos se juegan con mapa.
   const PM = M().mapVariant ? MODES[M().mapVariant] : M();
-  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS });
+  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS, comp: COMP });
   idx = -1; $("toast").textContent = "";
   buildMap();
   $("setup").hidden = $("startbar").hidden = true;
@@ -1123,4 +1181,4 @@ applyLang();
 // Anuncios y botón de privacidad: solo si AdSense está configurado en js/ads.js.
 initAds(tx("adLabel"));
 if (adsOn()) { $("privacyChoices").hidden = false; $("privacyChoices").addEventListener("click", openPrivacyChoices); }
-window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE, ARCS };
+window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE, ARCS, COMP };
