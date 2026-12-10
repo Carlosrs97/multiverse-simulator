@@ -1,7 +1,7 @@
 // Interfaz: editor de participantes, ajustes y reproductor de la partida.
 import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
 import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
-import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS, COMP } from "./modes/index.js";
+import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS, COMP, LIFE } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted, ambient } from "./audio.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
@@ -24,6 +24,7 @@ const G = {
 };
 
 const $ = (id) => document.getElementById(id);
+const T2 = (es, en) => (S.lang === "es" ? es : en);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const icon = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
 
@@ -193,6 +194,9 @@ function renderCfg() {
     <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgRomance"))}</b><small>${esc(tx("cfgRomanceHint"))}</small></div>${seg("romance", [["off", c.off], ["mixed", c.mixed], ["free", c.free]])}</div>
     <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgDrama"))}</b><small>${esc(tx("cfgDramaHint"))}</small></div>${seg("drama", [["low", c.low], ["mid", c.mid], ["high", c.high]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgLethal"))}</b><small>${esc(tx("cfgLethalHint"))}</small></div>${seg("lethal", [["low", c.low], ["normal", c.normal], ["high", c.high]])}</div>
+    <div class="cfgrow"><div><b>${esc(T2("Narrador", "Narrator"))}</b><small>${esc(T2("Cómo cuenta la historia: épico, cruel, caótico o tranquilo.", "How the story is told: epic, cruel, chaotic or calm."))}</small></div>${seg("narrator", [["random", T2("Al azar", "Random")], ...Object.entries(LIFE.NARRATORS).map(([k, v]) => [k, v[S.lang]])])}</div>
+    <div class="cfgrow"><div><b>${esc(T2("Modificadores", "Modifiers"))}</b><small>${esc(T2("Reglas especiales para esta partida. Puedes activar varias.", "Special rules for this game. You can turn on several."))}</small></div><div class="seg mods">${Object.entries(LIFE.MODS).map(([k, v]) => `<button type="button" data-mod="${k}" aria-pressed="${(S.cfg.mods || []).includes(k)}">${esc(v[S.lang])}</button>`).join("")}</div></div>
+    <div class="cfgrow"><div><b>${esc(T2("Código de partida", "Game code"))}</b><small>${esc(T2("Con el mismo código, reparto y ajustes sale exactamente la misma partida. Vacío = al azar.", "Same code, cast and settings give exactly the same game. Empty = random."))}</small></div><input id="cfgSeed" class="seedin" inputmode="numeric" placeholder="${esc(T2("Al azar", "Random"))}" value="${S.cfg.seed || ""}"></div>
     <div class="cfgrow${S.cfg.rel ? "" : " off"}"><div><b>${esc(tx("cfgStart"))}</b><small>${esc(tx("cfgStartHint"))}</small></div>${seg("start", [["none", c.strangers], ["group", c.group], ["random", c.random]])}</div>
     <div class="cfglinks${S.cfg.rel ? "" : " off"}">
       <b>${esc(tx("cfgLinks"))}</b><small>${esc(tx("cfgLinksHint"))}</small>
@@ -343,6 +347,12 @@ function evHTML(st, fresh) {
   })() : "";
   const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
+    ev.earned && TRAITS[ev.earned[1]] ? `<span class="tag" style="color:${TRAITS[ev.earned[1]].c}">${icon("star")}<span>${esc(P(ev.earned[0]).name)} · ${esc(TRAITS[ev.earned[1]].n[S.lang])}</span></span>` : "",
+    ev.nick && ev.nick[1] ? `<span class="tag nick-tag">${icon("star")}<span>«${esc(ev.nick[1][S.lang])}»</span></span>` : "",
+    ev.inherit != null ? `<span class="tag" style="color:#c9a46a">${icon("save")}<span>${esc(T2("Hereda sus cosas: ", "Inherits their things: ") + P(ev.inherit).name)}</span></span>` : "",
+    ev.wInherit ? `<span class="tag nick-tag">${icon("sword")}<span>${esc(P(ev.wInherit[0]).name)} · «${esc(ev.wInherit[1])}»</span></span>` : "",
+    ev.tribe && ev.tribe[1] ? `<span class="tag" style="color:${ALLY_COLORS[ev.tribe[0] % 8]}">${icon("link")}<span>${esc(T2("Tribu: ", "Tribe: ") + ev.tribe[1][S.lang])}</span></span>` : "",
+    ev.debtBetray != null ? `<span class="tag" style="color:#c78bff">${icon("broken")}<span>${esc(T2("Mata a quien le salvó", "Kills the one who saved them"))}</span></span>` : "",
     ev.kind === "myth" ? `<span class="tag myth-tag">${icon("star")}<span>${esc(tx("mythTag"))}</span></span>` : "",
     ev.kind === "tame" && ev.petAct ? `<span class="tag pet-tag">${icon("paw")}<span>${esc(tx("tameTag", P(ev.petAct[0]).name, COMP.PETS[ev.petAct[1]][S.lang]))}</span></span>` : "",
     ev.petLost ? `<span class="tag" style="color:#c78bff">${icon("paw")}<span>${esc(tx("petLostTag", ev.petLost[2]))}</span></span>` : "",
@@ -367,7 +377,7 @@ function evHTML(st, fresh) {
     ...(ev.mood || []).map(([id, d]) => `<span class="tag" style="color:${d > 0 ? "#5fd38a" : "#c78bff"}">${icon(d > 0 ? "heart" : "heartbreak")}<span>${esc(P(id).name)} · ${esc(tx("moodLbl").toLowerCase())} ${d > 0 ? "+" : ""}${d}</span></span>`),
     ...[...new Map((ev.lv || []).map(([id, lv]) => [id, lv]))].map(([id, lv]) => `<span class="tag lvup" style="color:#ffd23f">${icon("star")}<span>${esc(P(id).name)} · ${esc(tx("lvTag", lv))}</span></span>`)
   ].join("");
-  return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${battle}${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
+  return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${ev.last ? `<p class="lastw">— ${esc(ev.last[1][S.lang])}</p>` : ""}${battle}${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
 }
 function fallenHTML(st, fresh) {
   const p = P(st.id);
@@ -387,7 +397,66 @@ function winHTML(st) {
   const f = (s) => fillText(s, { A: w }, (p) => gName(p.g));
   const team = game.teams && !game.houses && m.winTeam;
   return `<div class="win">${conf}${av(w)}<h3>${f((team ? m.winTeam : m.win)[S.lang])}</h3><p>${f((team ? m.winTeamSub : m.winSub)[S.lang])}</p>${w.traits.length ? `<div class="wtr">${traitChips(w.traits)}</div>` : ""}</div>
-    <table class="rank"><thead><tr><th class="n">${tx("place")}</th><th>${tx("name")}</th><th>${tx("result")}</th><th class="n">${tx("kills")}</th></tr></thead><tbody>${rows}</tbody></table>${podiums(st)}`;
+    <table class="rank"><thead><tr><th class="n">${tx("place")}</th><th>${tx("name")}</th><th>${tx("result")}</th><th class="n">${tx("kills")}</th></tr></thead><tbody>${rows}</tbody></table>${finalExtras(st)}${podiums(st)}`;
+}
+
+// Crónica: un resumen narrado de la partida, a partir de lo que ha pasado.
+function chronicle(st) {
+  const evs = game.steps.filter((x) => x.type === "ev").map((x) => x.ev), nm = (id) => P(id).name, out = [];
+  const w = P(st.w), wt = st.s.p[w.id];
+  if (game.world && LIFE.WORLD[game.world]) out.push(T2(`Fue ${LIFE.WORLD[game.world].es.toLowerCase()}, contado por un narrador ${LIFE.NARRATORS[game.narr].es.toLowerCase()}.`, `It was a ${LIFE.WORLD[game.world].en.toLowerCase()}, told by a ${LIFE.NARRATORS[game.narr].en.toLowerCase()} narrator.`));
+  const first = evs.find((e) => e.k.length);
+  if (first) out.push(T2(`${nm(first.k[0])} fue el primero en caer.`, `${nm(first.k[0])} was the first to fall.`));
+  const killer = game.P.slice().sort((a, b) => st.s.p[b.id][1] - st.s.p[a.id][1])[0];
+  if (killer && st.s.p[killer.id][1] >= 2) out.push(T2(`${killer.name} fue la mano más letal, con ${st.s.p[killer.id][1]} bajas.`, `${killer.name} was the deadliest hand, with ${st.s.p[killer.id][1]} kills.`));
+  const love = evs.find((e) => (e.rel || []).some((r) => r[2] === "couple"));
+  if (love) { const r = love.rel.find((x) => x[2] === "couple"); out.push(T2(`${nm(r[0])} y ${nm(r[1])} se enamoraron en mitad del caos.`, `${nm(r[0])} and ${nm(r[1])} fell in love amid the chaos.`)); }
+  const bet = evs.find((e) => e.kind === "betray" && e.k.length);
+  if (bet) out.push(T2(`Nadie olvidará la traición de ${nm(bet.ids[0])} a ${nm(bet.k[0])}.`, `No one will forget ${nm(bet.ids[0])}'s betrayal of ${nm(bet.k[0])}.`));
+  const sav = evs.find((e) => e.saver != null);
+  if (sav) out.push(T2(`${nm(sav.saver)} se jugó la vida por ${nm(sav.ids[1])}.`, `${nm(sav.saver)} risked everything for ${nm(sav.ids[1])}.`));
+  const myth = evs.find((e) => e.tamed && COMP.PETS[e.petAct[1]] && COMP.PETS[e.petAct[1]].myth);
+  if (myth) out.push(T2(`${nm(myth.petAct[0])} domó a un ${COMP.PETS[myth.petAct[1]].es.toLowerCase()}, algo que nadie había visto.`, `${nm(myth.petAct[0])} tamed a ${COMP.PETS[myth.petAct[1]].en.toLowerCase()}, something no one had ever seen.`));
+  const slay = evs.find((e) => e.beastSlain != null);
+  if (slay) out.push(T2(`${nm(slay.beastSlain)} cazó a la bestia que aterrorizaba el mapa.`, `${nm(slay.beastSlain)} slew the beast that terrorised the map.`));
+  const nicks = game.P.filter((p) => st.s.p[p.id][18]).slice(0, 2);
+  if (nicks.length) out.push(T2(`Hubo quien se ganó un apodo: ${nicks.map((p) => `${p.name}, «${st.s.p[p.id][18].es}»`).join(" y ")}.`, `Some earned a nickname: ${nicks.map((p) => `${p.name}, "${st.s.p[p.id][18].en}"`).join(" and ")}.`));
+  const g = wt[19], G0 = g && LIFE.GOALS[g[0]];
+  const done = goalDone(st, w);
+  out.push(T2(`Al final ganó ${w.name}${G0 ? `, que quería ${lc(G0.es.replace("$X", g[1]))}, y ${done ? "lo consiguió" : "no lo consiguió"}` : ""}.`, `In the end ${w.name} won${G0 ? `, who wanted to ${lc(G0.en.replace("$X", g[1]))}, and ${done ? "did it" : "didn't"}` : ""}.`));
+  return out.join(" ");
+}
+function lc(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+function goalDone(st, w) {
+  const g = st.s.p[w.id][19]; if (!g) return false;
+  if (g[2]) return true;
+  if (g[0] === "home" || g[0] === "survive") return true;
+  if (g[0] === "protect") { const q = game.P.find((p) => p.name === g[1]); return !!(q && st.s.p[q.id][0]); }
+  return false;
+}
+// Logros: se guardan entre partidas.
+const AKEY = "mvs-ach";
+function achievements(st) {
+  const w = P(st.w), t = st.s.p[w.id], evs = game.steps.filter((x) => x.type === "ev").map((x) => x.ev);
+  const first = game.steps[0].s.p[w.id];
+  const pet = t[16] && COMP.PETS[t[16][0]];
+  const got = {
+    pacifist: t[1] === 0, pet: !!t[16], myth: !!(pet && pet.myth),
+    couple: t[4] != null && st.s.p[t[4]] && st.s.p[t[4]][0],
+    massacre: game.P.some((p) => st.s.p[p.id][1] >= 5), nick: !!t[18], underdog: first[5] <= 2,
+    beast: evs.some((e) => e.beastSlain != null), legend: t[3].some((i) => COMP.SPECIAL_IDS.includes(i)),
+    bet: !!game.bet && game.bet === w.name, goal: goalDone(st, w), traitor: evs.some((e) => e.kind === "betray" && e.ids[0] === w.id)
+  };
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(AKEY) || "{}"); } catch (e) { saved = {}; }
+  const fresh = Object.keys(got).filter((k) => got[k] && !saved[k]);
+  if (!game.achSaved) { for (const k of fresh) saved[k] = Date.now(); try { localStorage.setItem(AKEY, JSON.stringify(saved)); } catch (e) { /* sin almacenamiento */ } game.achSaved = fresh; }
+  const now = game.achSaved, all = Object.keys(LIFE.ACHIEVEMENTS);
+  return `<section class="achv"><h4>${icon("trophy")}<span>${esc(T2("Logros", "Achievements"))} · ${all.filter((k) => saved[k]).length}/${all.length}</span></h4><ul>${all.map((k) => `<li class="${saved[k] ? "on" : ""}${now.includes(k) ? " new" : ""}">${icon(saved[k] ? "star" : "x")}<span>${esc(LIFE.ACHIEVEMENTS[k][S.lang])}</span>${now.includes(k) ? `<em>${esc(T2("¡Nuevo!", "New!"))}</em>` : ""}</li>`).join("")}</ul></section>`;
+}
+function finalExtras(st) {
+  const w = P(st.w);
+  const bet = game.bet ? `<p class="betres ${game.bet === w.name ? "ok" : "ko"}">${esc(T2("Tu apuesta", "Your bet"))}: <b>${esc(game.bet)}</b> — ${esc(game.bet === w.name ? T2("¡acertaste!", "you called it!") : T2("esta vez no", "not this time"))}</p>` : "";
+  return `<section class="chron"><h4>${icon("scroll")}<span>${esc(T2("Crónica de la partida", "Chronicle of the game"))}</span></h4><p>${esc(chronicle(st))}</p><p class="seedl">${esc(T2("Código de partida", "Game code"))}: <b>${game.seed}</b> · <small>${esc(T2("Con el mismo reparto y ajustes, este código repite la partida.", "With the same cast and settings, this code replays the game."))}</small></p>${bet}</section>${achievements(st)}`;
 }
 // Podios: quién ha destacado en qué, contado a partir de lo que ha pasado en la historia.
 const PODS = [
@@ -479,12 +548,21 @@ function briefHTML(st) {
   const wd = alive.filter((p) => s.p[p.id][6] && s.p[p.id][9] < 3.5);
   if (wd.length) out.push(tx("briefWounded", list(wd.slice(0, 3)), wd.length));
   if (out.length > 3) { const keep = out.slice(0, idx === 0 ? 1 : 0); const rest = out.slice(keep.length); const k = idx % rest.length; out.splice(0, out.length, ...keep, ...rest.slice(k), ...rest.slice(0, k)); }
-  return out.slice(0, 3).join(" ");
+  const world = idx === 0 && game.world && LIFE.WORLD[game.world] ? `<b class="wld">${esc(LIFE.WORLD[game.world][S.lang])}</b>: ${esc(LIFE.WORLD[game.world].d[S.lang])} ${esc(T2("Narrador", "Narrator"))}: <b>${esc(LIFE.NARRATORS[game.narr][S.lang])}</b>. ` : "";
+  return world + out.slice(0, world ? 2 : 3).join(" ");
+}
+function lifeLine(p, t) {
+  const g = t[19], G0 = g && LIFE.GOALS[g[0]];
+  const goal = G0 ? `${esc(T2("Objetivo", "Goal"))}: ${esc(G0[S.lang].replace("$X", g[1]))}${g[2] ? " ✓" : ""}` : "";
+  return [goal, `${esc(T2("Le gusta", "Likes"))} ${esc(LIFE.LIKES[p.like][S.lang])} · ${esc(T2("teme", "fears"))} ${esc(LIFE.FEARS[p.fear][S.lang])}`, esc(LIFE.QUIRKS[p.quirk][S.lang])].filter(Boolean).join("<br>");
 }
 function renderHead(st) {
   $("pMode").textContent = GM().name[S.lang];
   $("pTitle").textContent = st.type === "win" ? tx("resultTitle") : st.t[S.lang];
   $("pTitle").style.animation = "none"; void $("pTitle").offsetWidth; $("pTitle").style.animation = "";
+  let wk = null; for (let h = Math.max(0, idx); h >= 0 && !wk; h--) wk = game.steps[h].w;
+  const wx = st.type !== "win" && wk && LIFE.WEATHER[wk];
+  if (wx) $("pMode").innerHTML = `${esc(GM().name[S.lang])}<span class="wx" style="--wc:${wx.c}">${esc(wx[S.lang])}</span>`;
   $("pLeft").innerHTML = st.type === "win" ? "" : tx("left", st.left);
   const b = briefHTML(st);
   $("pBrief").innerHTML = b; $("pBrief").hidden = !b;
@@ -595,7 +673,7 @@ function buildMap() {
         [0, 1].map((k) => `<g transform="translate(${X0 + 34 + k * 30} ${Y0 + 32 + k * 8})" opacity=".8">${BIO_ART[z.bio]}</g>`).join("")
       : [0, 1, 2].map((k) => { const x = X0 + 18 + seeded(i * 3 + k) * 64, y = Y0 + 28 + seeded(i * 7 + k) * 26; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
     const ground = z.bio === "lake" ? "#5f7f3a" : z.bio === "swamp" ? "#4c5f3c" : bio[z.bio].c;
-    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${shadeHex(ground, shade)}"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text>${z.comm ? `<g class="comm" transform="translate(${X0 + 86} ${Y0 + 28})"><circle r="9"/><path d="M-4 5V-5M-4 -5h8l-2 3 2 3h-8"/></g>` : ""}</g>`;
+    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${shadeHex(ground, shade)}"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text>${z.special && LIFE.PLACES[z.special.k] ? `<g class="place" transform="translate(${X0 + 86} ${Y0 + 26})"><circle r="9"/><use href="#i-${LIFE.PLACES[z.special.k].icon}" x="-6" y="-6" width="12" height="12"/></g>` : ""}${z.comm ? `<g class="comm" transform="translate(${X0 + 86} ${Y0 + 28})"><circle r="9"/><path d="M-4 5V-5M-4 -5h8l-2 3 2 3h-8"/></g>` : ""}</g>`;
   }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}" data-pid="${p.id}" aria-label="${esc(p.name)}"><g class="pdi"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text></g></g>`).join("");
   // Estandartes de ejército (Guerra de Casas): uno por casa, marcha con la mayoría de los suyos.
@@ -606,7 +684,7 @@ function buildMap() {
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
     <g clip-path="url(#mapClip)">${zones}<g id="mapTerr"></g><path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
-    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g>${GM().noStorm ? "" : `<rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>`}</g></svg>
+    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><g id="mapBeast"></g>${GM().noStorm ? "" : `<rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>`}</g></svg>
     <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g><g id="mapArmies">${armies}</g><g id="mapBattle"></g></svg></div>
     <div class="mtip" id="mapTip" hidden></div>
     <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}${GM().noStorm ? "" : `<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span>`}<span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}${GM().territory ? `<span><i class="lterr"></i>${esc(tx("terrLbl"))}</span>` : ""}${M2.zones.some((z) => z.comm) ? `<span><i class="lcomm"></i>${esc(tx("commLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
@@ -633,9 +711,10 @@ function mapTipHTML(target) {
     if (!t[0]) return null;
     const [, kills, , inv, partner, lv] = t, items = GM().items || {};
     const z = game.map.zones[s.m.z[p.id]];
-    return `<div class="mt-h">${av(p, { al: t[2] })}<div><b>${esc(p.name)}</b><small>${esc(gName(p.g))} · ${esc(z.name[S.lang])}</small></div></div>
+    return `<div class="mt-h">${av(p, { al: t[2] })}<div><b>${esc(p.name)}</b>${t[18] ? ` <em class="nick">«${esc(t[18][S.lang])}»</em>` : ""}<small>${esc(gName(p.g))} · ${esc(z.name[S.lang])}</small></div></div>
       <div class="mt-r"><span class="lv">${esc(tx("lvShort", lv))}</span>${kills ? `<span class="k">${esc(tx("killsN", kills))}</span>` : ""}${moodHTML(p, t[10])}${healthHTML(p, t)}</div>
-      ${p.traits.length ? `<div class="mt-r">${traitChips(p.traits, "sm")}</div>` : ""}
+      ${(t[20] || p.traits).length ? `<div class="mt-r">${traitChips(t[20] || p.traits, "sm")}</div>` : ""}
+      ${p.like ? `<div class="mt-r life"><small>${lifeLine(p, t)}</small></div>` : ""}
       ${t[17] && COMP.STRATS[t[17][1]] ? `<div class="mt-r"><small>${esc(COMP.STRATS[t[17][1]].d[S.lang])}</small></div>` : ""}
       ${partner != null && s.p[partner][0] ? `<div class="mt-r pt">${icon("heart")}${esc(P(partner).name)}</div>` : ""}
       ${inv.length ? `<div class="mt-r inv">${supHTML(inv, items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it]) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}</i>` : "").join("")}<small>${esc(invGroups(inv).map(([it, n]) => (items[it] ? items[it][S.lang] : it) + (n > 1 ? " ×" + n : "")).join(", "))}</small></div>` : ""}`;
@@ -652,7 +731,7 @@ function mapTipHTML(target) {
     const ownLine = own == null ? commLine : `<small style="color:${own >= 0 ? houseColor(own) : "var(--mute)"}">${esc(own >= 0 ? tx("landsOf", gName(own)) : tx("noLord"))}</small>`;
     const walkLine = ws.length ? `<small class="mt-walk">${esc(tx("walkersHere", ws.length, wr.join(", ")))}</small>` : "";
     const inside = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r;
-    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${ownLine}${walkLine}${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
+    return `<b>${esc(z.name[S.lang])}</b>${z.special && LIFE.PLACES[z.special.k] ? `<small class="plc">${esc(LIFE.PLACES[z.special.k][S.lang])}</small>` : ""}${s.bt && s.bt[0] === i ? `<small class="plc bst">${esc(s.bt[1][S.lang])}</small>` : ""}<small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${ownLine}${walkLine}${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
   }
   return null;
 }
@@ -785,6 +864,7 @@ function updateMap() {
       return shown + (list.length > 6 ? `<text class="walkn" x="${Z.x * 100 + 66}" y="${Z.y * 100 + 96}">+${list.length - 6}</text>` : "");
     }).join(""));
   }
+  if ($("mapBeast")) { const bt = s.bt; setHTML($("mapBeast"), bt ? (() => { const Z = game.map.zones[bt[0]]; return `<g class="beast" transform="translate(${Z.x * 100 + 82} ${Z.y * 100 + 70})"><title>${esc(bt[1][S.lang])}</title><circle r="12"/><use href="#i-paw" x="-8" y="-8" width="16" height="16"/></g>`; })() : ""); }
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
   const hl = $("mapHl");
   if (z != null) { const Z = game.map.zones[z]; hl.setAttribute("x", Z.x * 100 + 2); hl.setAttribute("y", Z.y * 100 + 2); hl.style.opacity = 1; hl.classList.toggle("boom", glob); } else hl.style.opacity = 0;
@@ -964,26 +1044,28 @@ function renderSide(fresh) {
       const items = m.items && alive ? `<div class="inv">${supHTML(inv, m.items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it, n]) => `<i class="${old.filter((o) => o === it).length >= n ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${n > 1 ? " ×" + n : ""}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}${qty(n)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
       const open = openMem === p.id;
-      return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;
+      return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${s.p[p.id][18] ? `<em class="nick">${esc(s.p[p.id][18][S.lang])}</em>` : ""}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(s.p[p.id][20] || p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;
     }).join("")}</div>`;
   }).join(""));
 }
 function updateControls() {
   const end = idx >= game.steps.length - 1;
   for (const id of ["next", "auto", "skip", "toEnd"]) $(id).hidden = end;
-  $("copy").hidden = $("again").hidden = !end;
+  $("copy").hidden = $("again").hidden = $("replay").hidden = !end;
   setHTML($("auto"), timer ? `${icon("pause")}<span class="lbl">${esc(tx("pause"))}</span>` : `${icon("play")}<span class="lbl">${esc(tx("auto"))}</span>`);
   $("auto").setAttribute("aria-label", tx(timer ? "pause" : "auto"));
 }
 function stopAuto() { if (timer) { clearInterval(timer); timer = null; } if (game) updateControls(); }
 function toggleAuto() { if (timer) return stopAuto(); advance(); timer = setInterval(advance, 1500); updateControls(); }
 
-function startGame(cast) {
+function startGame(cast, seed) {
   stopAuto();
   houses = S.houses.slice(); openMem = null;
   // Todos los universos se juegan con mapa.
   const PM = M().mapVariant ? MODES[M().mapVariant] : M();
-  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS, comp: COMP });
+  const seedIn = seed || parseInt(S.cfg.seed, 10) || undefined;
+  game = simulate(PM, cast, size(), { ...S.cfg, seed: seedIn }, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS, comp: COMP, life: LIFE });
+  game.cast = cast; game.bet = named().some((p) => p.name === S.bet) ? S.bet : null;
   idx = -1; $("toast").textContent = "";
   buildMap();
   $("setup").hidden = $("startbar").hidden = true;
@@ -1002,6 +1084,7 @@ function goHome() {
 }
 function storyText() {
   const out = [`Multiverse Simulator — ${GM().name[S.lang]}`];
+  if (game.steps.length) { const wst = game.steps[game.steps.length - 1]; if (wst.type === "win") out.push("", chronicle(wst), "", T2("Código de partida: ", "Game code: ") + game.seed); }
   for (const st of game.steps) {
     if (st.type === "phase" || st.type === "recap") out.push("", `## ${st.t[S.lang]}`);
     if (st.type === "recap") out.push(st.ids.length ? st.ids.map((id) => P(id).name).join(", ") : tx("none"));
@@ -1061,6 +1144,11 @@ $("pasteAdd").addEventListener("click", () => {
   $("pasteBox").value = ""; $("pasteAdd").closest("details").open = false; save(); renderGroups();
 });
 $("start").addEventListener("click", () => { if (!problem()) startGame(named()); });
+// Apuesta: a quién crees que va a ganar.
+function fillBet() { const sel = $("bet"); if (!sel) return; const names = named().map((p) => p.name); if (!names.includes(S.bet)) S.bet = ""; sel.innerHTML = `<option value="">${esc(T2("Sin apuesta", "No bet"))}</option>` + names.map((n) => `<option${n === S.bet ? " selected" : ""}>${esc(n)}</option>`).join(""); }
+$("bet").addEventListener("focus", fillBet); $("bet").addEventListener("mousedown", fillBet);
+$("bet").addEventListener("change", (e) => { S.bet = e.target.value; save(); });
+fillBet();
 
 $("cfgBtn").addEventListener("click", openCfg);
 $("cfgClose").addEventListener("click", closeCfg);
@@ -1069,6 +1157,8 @@ $("cfg").addEventListener("click", (e) => {
   if (e.target === $("cfg")) return closeCfg();
   const b = e.target.closest("[data-cfg]");
   if (b) { const v = b.dataset.v; S.cfg[b.dataset.cfg] = v === "true" ? true : v === "false" ? false : v; save(); sfx.tick(); renderCfg(); }
+  const md = e.target.closest("[data-mod]");
+  if (md) { const k = md.dataset.mod, l = S.cfg.mods || (S.cfg.mods = []); if (l.includes(k)) l.splice(l.indexOf(k), 1); else l.push(k); save(); sfx.tick(); renderCfg(); }
   const un = e.target.closest("[data-unlink]");
   if (un) { S.cfg.links.splice(+un.dataset.unlink, 1); save(); renderCfg(); }
   if (e.target.closest("#lkAdd")) {
@@ -1155,7 +1245,9 @@ document.addEventListener("click", (e) => {
 $("auto").addEventListener("click", toggleAuto);
 $("skip").addEventListener("click", () => { stopAuto(); skipPhase(); sfx.phase(); });
 $("toEnd").addEventListener("click", () => { stopAuto(); jumpTo(game.steps.length - 1); });
-$("again").addEventListener("click", () => startGame(game.P.map((p) => ({ name: p.name, img: p.img, gender: p.gender, traits: p.traits }))));
+$("again").addEventListener("click", () => startGame(game.P.map((p) => ({ name: p.name, img: p.img, gender: p.gender, traits: p.traits0 || p.traits }))));
+$("replay").addEventListener("click", () => startGame(game.cast, game.seed));
+$("cfgBody").addEventListener("input", (e) => { if (e.target.id === "cfgSeed") { S.cfg.seed = e.target.value.replace(/\D/g, "").slice(0, 10); save(); } });
 $("restart").addEventListener("click", goHome);
 $("home").addEventListener("click", goHome);
 $("rosterBtn").addEventListener("click", () => $("side").classList.toggle("open"));
@@ -1182,4 +1274,4 @@ applyLang();
 // Anuncios y botón de privacidad: solo si AdSense está configurado en js/ads.js.
 initAds(tx("adLabel"));
 if (adsOn()) { $("privacyChoices").hidden = false; $("privacyChoices").addEventListener("click", openPrivacyChoices); }
-window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE, ARCS, COMP };
+window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE, ARCS, COMP, LIFE };

@@ -21,7 +21,7 @@ export const T = (ph, n, es, en, o = {}) => ({
   noRise: !!o.noRise
 });
 
-export const DEFAULT_CFG = { map: true, mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
+export const DEFAULT_CFG = { narrator: "random", mods: [], map: true, mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
 export const MAX_LV = 10;
 const MAX_INV = 6;
 // Agua y comida se acumulan (hasta 4 de cada); el resto de objetos, uno de cada.
@@ -32,7 +32,14 @@ const clamp = (v, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const weighted = (list, mul = () => 1) => list.map((t) => [t, (t.w || 1) * mul(t)]).filter((x) => x[1] > 0).map(([t, w]) => [t, Math.random() ** (1 / w)]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
 
+// Semilla: la misma semilla, el mismo reparto y los mismos ajustes dan exactamente la misma partida.
+export function seededRandom(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
+  const seed = cfgIn.seed ? cfgIn.seed >>> 0 : Math.floor(Math.random() * 4294967295);
+  const orig = Math.random; Math.random = seededRandom(seed);
+  try { const g = simulateCore(M, cast, size, cfgIn, extra); g.seed = seed; return g; } finally { Math.random = orig; }
+}
+function simulateCore(M, cast, size, cfgIn = {}, extra = {}) {
   const cfg = { ...DEFAULT_CFG, ...cfgIn };
   const REL = extra.rel || [], MT = extra.memText || {}, ESC = extra.escape || null;
   const n = cast.length;
@@ -160,7 +167,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     has,
     set: (a, b, v) => { R[a.id][b.id] = clamp(v); },
     both: (a, b, v) => { X.add(a, b, v); X.add(b, a, v); },
-    mem: (p, t, o = {}) => { if (cfg.rel) p.mem.push({ t, b: o.b ? o.b.id : null, x: o.x != null ? o.x : null, at: steps.length, done: false }); moodBy(p, MOOD_MEM[t] || 0); },
+    mem: (p, t, o = {}) => { if (t === "affair" && extra.life && p.secrets) p.secrets.push({ t: "cheat", v: o.b ? o.b.id : null }); if (cfg.rel) p.mem.push({ t, b: o.b ? o.b.id : null, x: o.x != null ? o.x : null, at: steps.length, done: false }); moodBy(p, MOOD_MEM[t] || 0); },
     memHas: (p, t, q) => p.mem.some((m) => m.t === t && m.b === q.id),
     fam: (a, b) => fam.has(pk(a.id, b.id)),
     compat: (a, b) => cfg.rel && cfg.romance !== "off" && !X.fam(a, b) && (cfg.romance === "free" || (a.gender !== b.gender && a.gender !== "x" && b.gender !== "x")),
@@ -204,10 +211,12 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     return out;
   };
   const snap = () => ({
-    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0, p.immune ? 1 : 0, p.ill || 0, arcs.filter((a) => !a.done && a.ids[0] === p.id && ARCS[a.type].tag).map((a) => a.type), p.pet ? [p.pet.t, p.pet.n] : 0, p.strat ? [p.strat, p.plan] : 0]),
+    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0, p.immune ? 1 : 0, p.ill || 0, arcs.filter((a) => !a.done && a.ids[0] === p.id && ARCS[a.type].tag).map((a) => a.type), p.pet ? [p.pet.t, p.pet.n] : 0, p.strat ? [p.strat, p.plan] : 0, p.nick || 0, p.goal ? [p.goal.t, p.goal.x != null ? P[p.goal.x].name : "", p.goalDone ? 1 : 0] : 0, LF ? p.traits.slice() : 0]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
     m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), w: walkers.filter((w) => w.alive).map((w) => [w.z, w.of == null ? -1 : w.of]), t: M.territory ? terr.slice() : null, st: M.noStorm ? null : [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
+    tr: LF ? [...tribes].filter(([id]) => alls.has(id)).map(([id, n]) => [id, n, leaders.get(id) ?? null]) : null,
+    bt: LF && beast && beast.alive && beast.seen ? [beast.z, beast.name || beast.t] : null,
     hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
   });
   // Las parejas funcionan como aliados: comparten, se defienden y se mueven juntas.
@@ -217,7 +226,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   // Mismo bando: aliados, o en casas, misma casa o casas aliadas.
   const sameSide = (a, b) => allied(a, b) || (TEAMS && (a.g === b.g || HS.get(pk(a.g, b.g)) === "ally"));
   // ¿Pueden enfrentarse a muerte sin que sea una traición?
-  const canFight = (a, b) => !sameSide(a, b) && a.partner !== b.id;
+  const canFight = (a, b) => !sameSide(a, b) && a.partner !== b.id && !(LF && truced(a, b));
   // Bases: pertenecen a quien la levantó y a su bando.
   const baseOwner = (b, p) => b.members.includes(p.id) || b.members.some((id) => P[id].alive && sameSide(P[id], p));
   const baseHere = (p) => MAP && bases.find((b) => b.alive && b.z === p.z && baseOwner(b, p));
@@ -307,6 +316,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     if (M.zombies) v.rise = !(ev && ev.noRise) && Math.random() < (ev && ev.byWalker ? 0.95 : 0.6);
     ev.k.push(v.id); dead.push(v.id); order.push(v.id);
     if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); if (has(killer, "aggressive")) moodBy(killer, 6); }
+    lifeOnKill(v, killer, ev, wasAl);
     v.inv = [];
     if (M.houses) X.stat(v, "army", -4);
     if (cfg.rel) for (const p of alive()) {
@@ -329,9 +339,9 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   // Probabilidad de que {A} gane a {B} en un enfrentamiento: nivel, y en casas también ejército.
   // El mejor arma que lleve suma a su fuerza (cuchillo +1, arco/lanza +1,5, hacha +2).
   const weapon = (p) => Math.max(0, ...p.inv.map((i) => (M.items && M.items[i] && M.items[i].pow) || 0));
-  const night = () => !!curPh && /n/.test(curPh.id) && !/d/.test(curPh.id);
+  const night = () => (LF && MODS.includes("night")) || (!!curPh && /n/.test(curPh.id) && !/d/.test(curPh.id));
   const petPow = (p) => (p.pet && PETS[p.pet.t] ? PETS[p.pet.t].pow || 0 : 0);
-  const power = (p) => p.lv + 2 + weapon(p) + petPow(p) + (night() && p.inv.includes("nightvision") ? 2 : 0) + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2 + (cfg.mood ? (p.mood < 35 ? -1.5 : p.mood >= 80 ? 1 : 0) : 0); // rasgo; ánimo; y el estado físico: herido, con hambre o con sed se pelea peor
+  const power = (p) => p.lv + 2 + weapon(p) + petPow(p) + (night() && p.inv.includes("nightvision") ? 2 : 0) + (LF ? (has(p, "veteran") ? 2 : 0) - (has(p, "traumatized") ? 1.2 : 0) + (p.fury ? 2 : 0) - (fearHere(p) ? 1 : 0) : 0) + (has(p, "strong") ? 4 : 0) + (has(p, "aggressive") ? 1 : 0) - (has(p, "cowardly") ? 1.5 : 0) - cond(p) * 1.2 + (cfg.mood ? (p.mood < 35 ? -1.5 : p.mood >= 80 ? 1 : 0) : 0); // rasgo; ánimo; y el estado físico: herido, con hambre o con sed se pelea peor
   const winChance = (a, b) => {
     let sa = power(a), sb = power(b);
     if (M.houses && a.g !== b.g) { sa += H[a.g].army / 12; sb += H[b.g].army / 12; }
@@ -424,6 +434,13 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     if (t.kind === "war") m *= has(a, "ambitious") || has(a, "aggressive") ? 2.5 : has(a, "kind") ? 0.4 : 1;
     if (t.kind === "ally" || t.kind === "peace") m *= has(a, "charismatic") ? 2.5 : 1;
     if (t.kind === "sacrifice" || t.es.includes("se interpone")) m *= has(a, "loyal") ? 3 : has(a, "cowardly") ? 0.2 : 1;
+    if (LF) {
+      if (t.kind === "rare") m *= rareMul();
+      if (t.get.some((g) => CO && CO.SPECIAL_IDS.includes(g))) m *= relicMul();
+      if (t.k.length && t.by.includes(0)) m *= (a.fury ? 2.5 : 1) * (W === "fog" ? 0.6 : 1) * (a.goal && a.goal.t === "glory" ? 1.3 : 1);
+      if (t.love && a.goal && a.goal.t === "love") m *= 2;
+      if (t.love && W === "moon") m *= 1.5;
+    }
     return m * stratMul(a, t);
   };
   // Estrategia: cada persona hace lo que tiene sentido según su plan.
@@ -570,8 +587,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         p.hunger += 0.5 * (atBase ? 0.5 : 1);
         // Buscar agua y comida: es fácil encontrar algo, sobre todo con buen terreno o desde la base.
         const [fw, ff] = FORAGE[bio] || [0.45, 0.35], boost = (atBase ? 1.5 : 1) * (has(p, "wise") ? 1.3 : 1);
-        if (Math.random() < fw * boost && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
-        if (Math.random() < ff * boost && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
+        if (Math.random() < fw * boost * (LF ? WMUL().water || 1 : 1) && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
+        if (Math.random() < ff * boost * (LF ? WMUL().food || 1 : 1) && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
         if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
         // Con cantimplora siempre se bebe a tiempo.
         if (p.thirst >= 2 && p.inv.includes("water")) { p.inv.splice(p.inv.indexOf("water"), 1); p.thirst = 0; evs.push({ p, text: SV.drink, kind: "drink", pri: 0, used: "water" }); }
@@ -666,6 +683,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   function movP(g, z) {
     const others = alive().some((q) => q.z === z && !g.includes(q)), foes = alive().some((q) => q.z === z && !g.includes(q) && canFight(g[0], q));
     const pl = g[0].plan;
+    if (LF && LF.WEATHER[W].move && Math.random() > LF.WEATHER[W].move) return 0;
+    if (LF && noisy.size && (pl === "hunter" || pl === "endgame") && MAP.adj[z].some((n) => noisy.has(n))) return 0.95;
     if (pl === "camper") return 0.15;
     if (pl === "recover") return foes ? 0.7 : 0.2;
     if (pl === "hider") return foes ? 0.85 : 0.3;
@@ -736,7 +755,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     for (const ev of autoBuilt.slice(0, 2)) steps.push({ type: "ev", ev, left: alive().length, s: snap() });
   }
   function globalEvent(ph, dead, r) {
-    if (!MAP || !M.globals || r < 2 || Math.random() > 0.3 + r * 0.02) return;
+    const forced = LF && pace > 1.4 && !M.houses && !M.zombies && Math.random() < 0.5;
+    if (!MAP || !M.globals || r < 2 || (!forced && Math.random() > 0.3 + r * 0.02)) return;
     const occupied = [...new Set(alive().map((p) => p.z))];
     const g = weighted(M.globals.filter((x) => !x.needPeople || occupied.length), fresh)[0];
     if (g) markUsed(g);
@@ -769,7 +789,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   };
   const rnd = Math.random;
   function guard(v, k, act, ph, dead) {
-    const mk = (ids, text, kind = "escape") => { const ev = cur = base(ids, text); ev.kind = kind; if (MAP) ev.z = v.z; return ev; };
+    const mk = (ids, text, kind = "escape") => { const ev = cur = base(ids, text); ev.kind = kind; if (MAP) ev.z = v.z; if (LF && kind !== "sacrifice") v.fame.escapes++; return ev; };
     const hit = () => { if (cfg.rel && k) { X.add(v, k, -40); X.mem(v, "attacked", { b: k }); } };
     if (k) {
       if (v.inv.includes("armor") && rnd() < 0.6) {
@@ -791,15 +811,17 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         .sort((a, b) => (b.id === v.partner) - (a.id === v.partner))[0];
       if (prot) {
         const lover = prot.id === v.partner;
-        const p = (lover ? 0.45 : 0.25) * (has(prot, "loyal") ? 1.6 : 1) * (has(prot, "cowardly") ? 0.4 : 1) * (prot.plan === "recover" ? 0.4 : 1);
+        const p = (lover ? 0.45 : 0.25) * (has(prot, "loyal") ? 1.6 : 1) * (has(prot, "cowardly") ? 0.4 : 1) * (prot.plan === "recover" ? 0.4 : 1) * (LF && ((prot.goal && prot.goal.t === "protect" && prot.goal.x === v.id) || prot.debt === v.id) ? 2 : 1);
         if (rnd() < p) {
           if (rnd() < 0.22 * lethalMul && alive().length > 2) {
             const ev = mk([k, v, prot], lover ? CT.partnerDies : CT.allyDies, "sacrifice");
-            ev.saver = prot.id; kill(prot, k, ph, ev, dead); k.kills++; if (v.alive) X.mem(v, "sacrificed", { b: prot }); return ev;
+            ev.saver = prot.id; if (LF) prot.fame.saves++; kill(prot, k, ph, ev, dead); k.kills++; if (v.alive) X.mem(v, "sacrificed", { b: prot }); return ev;
           }
           const ev = mk([k, v, prot], lover ? CT.partnerSaves : CT.allySaves); ev.saver = prot.id;
           if (rnd() < 0.5) k.wounds = Math.min(3, k.wounds + 1);
-          X.add(v, prot, 25); X.mem(v, "saved", { b: prot }); if (cfg.rel) X.add(k, prot, -30); hit(); return ev;
+          X.add(v, prot, 25); X.mem(v, "saved", { b: prot }); if (cfg.rel) X.add(k, prot, -30); hit();
+          if (LF) { prot.fame.saves++; v.debt = prot.id; if (prot.debt === v.id) prot.debt = null; if (has(prot, "cowardly")) { prot.traits.splice(prot.traits.indexOf("cowardly"), 1); earn(prot, "fearless"); } }
+          return ev;
         }
       }
     }
@@ -851,10 +873,11 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
       // Domesticar un animal de la zona.
       if (!p.pet && MAP) {
         const bio = MAP.zones[p.z].bio, wild = Object.entries(PETS).filter(([, v]) => v.bio.includes(bio));
-        const tries = 0.007 * (p.strat === "tamer" ? 5 : 1) * (has(p, "kind") ? 1.5 : 1) * (p.plan === "recover" || p.plan === "endgame" ? 0.3 : 1);
+        const tries = 0.007 * (LF && (WMUL().pets || MODS.includes("beasts")) ? 3 : 1) * (p.strat === "tamer" ? 5 : 1) * (has(p, "kind") ? 1.5 : 1) * (p.plan === "recover" || p.plan === "endgame" ? 0.3 : 1);
         if (wild.length && rnd() < tries) {
-          const tot = wild.reduce((s2, [, v]) => s2 + v.w, 0); let x = rnd() * tot, t = wild[0][0];
-          for (const [id, v] of wild) { x -= v.w; if (x <= 0) { t = id; break; } }
+          const ww = (v) => v.w * (v.myth ? mythMul() : 1);
+          const tot = wild.reduce((s2, [, v]) => s2 + ww(v), 0); let x = rnd() * tot, t = wild[0][0];
+          for (const [id, v] of wild) { x -= ww(v); if (x <= 0) { t = id; break; } }
           const pp = PETS[t], food = p.inv.includes("food");
           const ok = (pp.myth ? 0.5 : 1) * (1 - pp.tame * 0.85) + (food ? 0.2 : 0) + (has(p, "wise") || has(p, "kind") ? 0.15 : 0) + (p.strat === "tamer" ? 0.2 : 0);
           const NM = pp.myth ? CO.MYTH_NAMES : CO.PET_NAMES;
@@ -862,7 +885,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
           const wildPet = { t, n: nm };
           if (rnd() < ok) {
             if (food) p.inv.splice(p.inv.indexOf("food"), 1);
-            usedNames.add(nm); p.pet = wildPet; moodBy(p, pp.myth ? 25 : 10);
+            usedNames.add(nm); p.pet = wildPet; if (p.fame) p.fame.tames++; moodBy(p, pp.myth ? 25 : 10);
             push([p], petT(pp.myth ? CT.tameMyth : CT.tame, wildPet), pp.myth ? "myth" : "tame", { pri: 3, petNew: true });
           } else if (pp.myth) { if (rnd() < 0.5) push([p], petT(CT.tameMythFail, wildPet), "myth", { pri: 2 }); }
           else if (pp.pow >= 1.5 && rnd() < 0.3) {
@@ -886,7 +909,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     }
     // Encuentro con una criatura salvaje: rarísimo.
     const encs = MAP && CO.MYTH_ENC ? CO.MYTH_ENC.filter((e) => e.modes.includes(M.id)) : [];
-    if (encs.length && rnd() < 0.035 && alive().length > 3) {
+    if (encs.length && rnd() < 0.035 * mythMul() && alive().length > 3) {
       const opts = [];
       for (const e of encs) for (const z of new Set(alive().map((q) => q.z))) if (e.bio.includes(MAP.zones[z].bio)) opts.push([e, z]);
       if (opts.length) {
@@ -927,6 +950,381 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
       if (e.killB && e.ids[1].alive && alive().length > 2) { kill(e.ids[1], e.ids[0], ph, ev, dead); e.ids[0].kills++; }
       steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null;
     }
+  }
+
+  // ---- vida interior, memoria, mundo vivo, grupos y narrador (extra.life) ----
+  const LQ = [];
+  const lpush = (ids, text, kind, o = {}) => LQ.push({ ids, text, kind, pri: 1, ...o });
+  // Cambia $X por un texto (o un {es,en}) y pone en mayúscula la primera letra.
+  const subX = (text, x) => {
+    const t0 = Array.isArray(text) ? pick(text) : text;
+    const one = (lg) => { const v = x == null ? "" : typeof x === "object" ? (x[lg] ?? x.es) : x; let s2 = t0[lg].replace(/\$X/g, v); if (lg === "es") s2 = s2.replace(/\bde el /g, "del ").replace(/\ba el /g, "al "); return s2.charAt(0).toUpperCase() + s2.slice(1); };
+    return { es: one("es"), en: one("en") };
+  };
+  const zname = (z) => (MAP ? MAP.zones[z].name : { es: "", en: "" });
+  const zoneMates = (p) => alive().filter((q) => q !== p && (!MAP || q.z === p.z));
+  const close = (a, b) => a.partner === b.id || allied(a, b) || R[a.id][b.id] >= 50;
+  const addSecret = (p, t, v) => { if (LF && p && !p.secrets.some((s) => s.t === t && s.v === (v ? v.id : null))) p.secrets.push({ t, v: v ? v.id : null }); };
+  const earn = (p, tr, extra = {}) => { if (!LF || has(p, tr)) return; p.traits.push(tr); const ges = LF.EARNED[tr].n.es.toLowerCase(); lpush([p], subX(LF.LT.earned, { es: /o$/.test(ges) ? ges.slice(0, -1) + "{A:o}" : ges, en: LF.EARNED[tr].n.en.toLowerCase() }), "earned", { must: true, earned: tr, ...extra }); };
+  const fearHere = (p) => LF && p.fear && matchSpot(LF.FEARS[p.fear], p);
+  function matchSpot(d, p) {
+    if (!d) return false;
+    if (d.bio && MAP && d.bio.includes(MAP.zones[p.z].bio)) return true;
+    if (d.night && night()) return true;
+    const mates = zoneMates(p);
+    if (d.crowd && mates.length >= 3) return true;
+    if (d.alone && MAP && !mates.length) return true;
+    if (d.pets && (p.pet || mates.some((q) => q.pet))) return true;
+    return false;
+  }
+  // Estado del mundo
+  let W = "sun", pace = 1, quiet = 0, lastDeaths = [], beast = null, sinceCruel = 0;
+  const truces = new Map(), tribes = new Map(), leaders = new Map();
+  const truced = (a, b) => a.al != null && b.al != null && a.al !== b.al && (truces.get(pk(a.al, b.al)) || 0) >= r;
+  const WMUL = () => (LF ? LF.WORLD[world] || {} : {});
+  const mythMul = () => (LF ? (NARR.myth || 1) * (WMUL().myth || 1) * (W === "moon" ? 3 : 1) : 1);
+  const rareMul = () => (LF ? (NARR.rare || 1) * (WMUL().rare || 1) : 1);
+  const relicMul = () => (LF ? (WMUL().relic || 1) * (MODS.includes("relics") ? 3 : 1) : 1);
+  const LF = extra.life || null;
+  const MODS = LF ? (cfg.mods || []) : [];
+  const narrKey = LF ? (LF.NARRATORS[cfg.narrator] ? cfg.narrator : pick(Object.keys(LF.NARRATORS))) : null;
+  const NARR = LF ? LF.NARRATORS[narrKey] : {};
+  const world = LF ? pick(Object.keys(LF.WORLD)) : null;
+  const pickWeather = () => {
+    const wv = WMUL().weather;
+    const ks = Object.keys(LF.WEATHER).filter((k) => !(M.houses && k === "moon" && false));
+    const tot = ks.reduce((s2, k) => s2 + LF.WEATHER[k].w * (k === wv ? 4 : 1), 0); let x = Math.random() * tot;
+    for (const k of ks) { x -= LF.WEATHER[k].w * (k === wv ? 4 : 1); if (x <= 0) return k; }
+    return "sun";
+  };
+  function initLife() {
+    if (!LF) return;
+    const likes = Object.keys(LF.LIKES), fears = Object.keys(LF.FEARS);
+    for (const p of P) {
+      p.traits0 = p.traits.slice(); p.like = pick(likes); p.fear = pick(fears.filter((f) => f !== p.like)); p.quirk = ri(LF.QUIRKS.length);
+      p.fame = { kills: 0, betray: 0, saves: 0, escapes: 0, comic: 0, tames: 0, beast: 0 };
+      p.nick = null; p.secrets = []; p.knows = []; p.debt = null; p.vow = null; p.stress = 0; p.fury = 0; p.mourned = new Set(); p.visited = new Set(); p.goalDone = false; p.wname = null; p.lastSponsor = -9;
+      const friend = P.filter((q) => q !== p && (q.id === p.partner || fam.has(pk(p.id, q.id)) || R[p.id][q.id] >= 50));
+      const opts = ["home", "glory", "love", "survive", "wealth", "beast"].concat(friend.length ? ["protect", "protect"] : []);
+      const g = pick(opts);
+      p.goal = g === "protect" ? { t: g, x: pick(friend).id } : { t: g };
+      if (g === "love" && p.partner != null) p.goal = { t: "home" };
+    }
+    // Modificadores de partida
+    if (MODS.includes("wounded")) for (const p of P) p.wounds = 1;
+    if (MODS.includes("hungry")) for (const p of P) { p.hunger = 2; p.thirst = 1.5; }
+    if (MODS.includes("couples") && cfg.rel) { const singles = shuffle(P.filter((p) => p.partner == null)); for (let i = 0; i + 1 < singles.length; i += 2) if (X.compat(singles[i], singles[i + 1]) || cfg.romance === "free") X.couple(singles[i], singles[i + 1]); }
+    if (MODS.includes("relics") && M.items && CO) for (const p of P) if (Math.random() < 0.3) give(p, pick(CO.SPECIAL_IDS.filter((i) => M.items[i])));
+    // Lugares especiales
+    if (MAP) {
+      const kinds = shuffle(Object.keys(LF.PLACES).filter((k) => !LF.PLACES[k].modes || LF.PLACES[k].modes.includes(M.id)));
+      let placed = 0;
+      for (const k of kinds) {
+        if (placed >= (MAP.zones.length > 16 ? 3 : 2)) break;
+        const zs = MAP.zones.map((z, i) => i).filter((i) => LF.PLACES[k].bio.includes(MAP.zones[i].bio) && !MAP.zones[i].special && !MAP.zones[i].comm);
+        if (!zs.length) continue;
+        const z = pick(zs); MAP.zones[z].special = { k, used: false }; placed++;
+      }
+      // Bestia legendaria
+      if (Math.random() < 0.45 || WMUL().beast || MODS.includes("beasts")) {
+        const set = LF.BEAST[M.houses ? "casas" : M.zombies ? "zombis" : "arena"];
+        const [es, en] = pick(set); beast = { z: ri(MAP.zones.length), t: { es, en }, name: null, kills: 0, alive: true, seen: false };
+      }
+    }
+  }
+  const beastLabel = () => (beast.name ? beast.name : { es: "un " + beast.t.es.toLowerCase(), en: "a " + beast.t.en.toLowerCase() });
+  // Al empezar cada ronda: el tiempo cambia.
+  function newWeather() { if (LF) W = MODS.includes("night") ? "moon" : pickWeather(); }
+
+  // Lo que pasa cuando muere alguien: últimas palabras, juramentos, furia, trauma, herencia, culpa.
+  function lifeOnKill(v, killer, ev, wasAl) {
+    if (!LF) return;
+    const nameOf = (id) => P[id].name;
+    const nm = (t, b) => { const t0 = pick(t); return { es: t0.es.replace(/\{B\}/g, b), en: t0.en.replace(/\{B\}/g, b) }; };
+    if (ev && Math.random() < 0.35) {
+      let lw = null;
+      if (ev.kind === "stupid") lw = pick(LF.LT.lastComic);
+      else if (v.pet && Math.random() < 0.4) lw = subX(LF.LT.lastPet, v.pet.n);
+      else if (v.partner != null && P[v.partner].alive) lw = nm(LF.LT.lastLove, nameOf(v.partner));
+      else if (killer && Math.random() < 0.6) lw = nm(LF.LT.lastKiller, killer.name);
+      else if (v.goal && v.goal.t === "home") lw = pick(LF.LT.lastHome);
+      if (lw) ev.last = [v.id, lw];
+    }
+    if (killer && killer.alive) {
+      killer.fame.kills++;
+      const wasClose = (wasAl != null && killer.al === wasAl) || v.partner === killer.id;
+      if (has(killer, "kind")) killer.stress += 1.5;
+      if (wasClose) { killer.stress += has(killer, "loyal") || has(killer, "kind") ? 3 : 1; killer.fame.betray++; addSecret(killer, "betray", v); }
+      else if (R[v.id][killer.id] > 20 && Math.random() < 0.4) addSecret(killer, "murder", v);
+      if (killer.debt === v.id) { killer.fame.betray += 2; killer.debt = null; if (ev) ev.debtBetray = killer.id; }
+      if (v.wname && killer.inv.includes(v.wname.it)) { killer.wname = v.wname; if (ev) ev.wInherit = [killer.id, v.wname.n]; }
+      for (const p of alive()) if (p.vow && p.vow.t === v.id && p === killer) { p.vow = null; lpush([p], LF.MT2.vowDone, "vow", { must: true, x: p.vowFor ?? v.id }); if (p.goal && p.goal.t === "revenge") p.goalDoneNow = true; }
+    } else if (v.inv.length) {
+      const heir = alive().find((q) => (!MAP || q.z === v.z) && (v.partner === q.id || (wasAl != null && q.al === wasAl)));
+      if (heir) { let n = 0; for (const it of v.inv) if (give(heir, it)) n++; if (n && ev) ev.inherit = heir.id; }
+    }
+    // Quien quería a la víctima: juramento, furia o trauma.
+    for (const p of alive()) {
+      if (p === killer) continue;
+      const lover = p.partner === v.id, dear = lover || (cfg.rel && R[p.id][v.id] >= 60);
+      if (!dear) continue;
+      if (killer && killer.alive && !p.vow && (lover || has(p, "vengeful") || Math.random() < 0.4)) {
+        p.vow = { t: killer.id }; p.vowFor = v.id; p.goal = { t: "revenge", x: v.id };
+        lpush([p, killer], LF.MT2.vow, "vow", { must: true, x: v.id });
+      }
+      if (lover || has(p, "aggressive") || has(p, "vengeful") ? Math.random() < 0.6 : Math.random() < 0.2) { p.fury = 2; lpush([p], LF.LT.fury, "fury", { pri: 2, x: v.id }); }
+      if (lover && Math.random() < 0.55) { p.trauma = v.id; earn(p, "traumatized", { x: v.id }); }
+    }
+    if (MAP) lastDeaths.push({ v: v.id, z: v.z, r });
+    noisy.add(v.z);
+  }
+  const noisy = new Set();
+
+  // Cada fase: lo que viven por dentro, lo que recuerdan, el mundo, los grupos y el narrador.
+  function lifeUpkeep(ph, dead) {
+    if (!LF) return;
+    noisy.clear();
+    const WX = LF.WEATHER[W];
+    // Tiempo
+    for (const p of alive()) {
+      if (WX.thirst && M.survival && cfg.survival) p.thirst = Math.max(0, p.thirst + WX.thirst);
+      if (WX.hunger && M.survival && cfg.survival) p.hunger += WX.hunger;
+    }
+    if (WX.lightning && MAP && Math.random() < 0.25) {
+      const v = pick(alive().filter((q) => ["mountain", "meadow", "desert", "lake"].includes(MAP.zones[q.z].bio) && !baseHere(q)));
+      if (v) { if (Math.random() < 0.3 * lethalMul && alive().length > 2) lpush([v], LF.WT.lightning, "global", { die: true, must: true }); else lpush([v], LF.WT.lightningMiss, "comic", { pri: 1 }); }
+    }
+    if (W === "moon" && Math.random() < 0.15) { const p = pick(alive()); if (p) lpush([p], LF.WT.moonMad, "comic", { pri: 0 }); }
+    // Bestia legendaria
+    if (beast && beast.alive && MAP) {
+      if (Math.random() < 0.6) beast.z = pick(MAP.adj[beast.z]);
+      const here = alive().filter((q) => q.z === beast.z && !baseHere(q));
+      if (!beast.seen && here.length) { beast.seen = true; lpush(here.slice(0, 1), subX(LF.BT.appear, { es: beast.t.es.toLowerCase(), en: beast.t.en.toLowerCase() }), "myth", { must: true, z: beast.z }); }
+      else if (here.length && Math.random() < 0.4) {
+        const v = here.sort((a, b) => power(a) - power(b))[here.length > 1 && Math.random() < 0.3 ? here.length - 1 : 0];
+        const brave = has(v, "strong") || v.plan === "hunter" || has(v, "veteran") || v.lv >= 6;
+        if (brave && Math.random() < 0.35 + power(v) / 40) { beast.alive = false; X.lv(v, 2); v.fame.beast++; lpush([v], subX(LF.BT.slain, beastLabel()), "myth", { must: true, z: v.z, beastSlain: true }); }
+        else if (Math.random() < 0.45 * lethalMul * (NARR.lethal || 1) && alive().length > 2) {
+          beast.kills++; lpush([v], subX(LF.BT.kill, beastLabel()), "myth", { must: true, die: true, z: v.z });
+          if (beast.kills >= 2 && !beast.name) { const nmb = pick(LF.BEAST_NAMES), zn = zname(beast.z); beast.name = { es: nmb.replace("{Z}", zn.es), en: nmb.replace("{Z}", zn.en).replace("el Viejo Tuerto", "Old One-Eye").replace("la Bestia de", "the Beast of") }; lpush(here.filter((q) => q !== v).slice(0, 1).length ? here.filter((q) => q !== v).slice(0, 1) : [pick(alive())], subX(LF.BT.named, beast.name), "myth", { must: true }); }
+        } else if (Math.random() < 0.5) { v.wounds = Math.min(3, v.wounds + 1); lpush([v], subX(LF.BT.hurt, beastLabel()), "myth", { pri: 2, z: v.z }); }
+        else lpush([v], subX(LF.BT.flee, beastLabel()), "escape", { pri: 1, z: v.z });
+      }
+    }
+    // Personas
+    for (const p of shuffle(alive())) {
+      if (p.fury > 0) p.fury--;
+      const mates = zoneMates(p);
+      // Gustos, miedos y manías
+      if (Math.random() < 0.05 && matchSpot(LF.LIKES[p.like], p)) { moodBy(p, 8); lpush([p], subX(LF.LT.likeHit, LF.LIKES[p.like]), "lift", { pri: 0 }); }
+      else if (Math.random() < 0.05 && fearHere(p)) { moodBy(p, -8); lpush([p], subX(Math.random() < 0.35 ? LF.LT.fearComic : LF.LT.fearHit, LF.FEARS[p.fear]), Math.random() < 0.35 ? "comic" : "worse", { pri: 0 }); }
+      else if (Math.random() < 0.012) lpush([p], subX(LF.LT.quirk, LF.QUIRKS[p.quirk]), "comic", { pri: 0 });
+      // Estrés por ir contra sí mismo
+      if (p.stress >= 3) {
+        p.stress = 0; moodBy(p, -20);
+        const confess = Math.random() < 0.33 && p.secrets.length;
+        lpush([p], LF.LT.stress, "worse", { pri: 2 });
+        if (confess) { const sc = p.secrets.shift(); p.exposed = sc; for (const q of alive()) if (q !== p && cfg.rel) X.add(q, p, -15); }
+      }
+      // Pánico
+      if (MAP && p.plan !== "hunter" && p.plan !== "endgame") {
+        const foes = mates.filter((q) => canFight(p, q)).length, pals = mates.filter((q) => sameSide(p, q)).length;
+        if (foes >= 3 && !pals && Math.random() < (has(p, "cowardly") ? 0.3 : 0.12)) { p.z = pick(MAP.adj[p.z]); lpush([p], LF.LT.panic, "escape", { pri: 1 }); }
+      }
+      // Pesadillas
+      if (has(p, "traumatized") && p.trauma != null && Math.random() < 0.06) lpush([p], LF.LT.nightmare.map((t) => ({ es: t.es.replace("{B}", P[p.trauma].name), en: t.en.replace("{B}", P[p.trauma].name) })), "worse", { pri: 0 });
+      // Rasgos ganados
+      if (p.kills >= 3) earn(p, "veteran");
+      if (p.fame.saves >= 2) { if (!has(p, "hero")) for (const q of alive()) if (q !== p && cfg.rel) X.add(q, p, 8); earn(p, "hero"); }
+      if (p.fame.betray >= 2 || p.kills >= 6) { if (!has(p, "ruthless")) for (const q of alive()) if (q !== p && cfg.rel) X.add(q, p, -10); earn(p, "ruthless"); }
+      if (p.fame.escapes >= 3) earn(p, "survivor");
+      // Apodos
+      const g = p.gender === "f" ? "f" : "m", N = LF.NICKS;
+      const nk = p.fame.beast ? "beast" : p.fame.kills >= 3 ? "killer" : p.fame.betray >= 2 ? "traitor" : p.fame.saves >= 2 ? "saver" : p.fame.escapes >= 3 ? "escape" : p.fame.tames >= 2 || (p.pet && PETS[p.pet.t] && PETS[p.pet.t].myth) ? "tamer" : p.fame.comic >= 3 ? "comic" : null;
+      if (nk && (!p.nick || (nk === "beast" && p.nickK !== "beast"))) {
+        const [es, en] = pick(N[nk][g]);
+        const zn = MAP ? zname(p.z) : null;
+        p.nick = nk === "killer" && zn ? { es: es + " de " + zn.es, en: en + " of " + zn.en } : { es, en }; p.nickK = nk;
+        lpush([p], subX(LF.MT2.nickname, p.nick), "nick", { must: true, nick: true });
+      }
+      // Arma con nombre
+      if (p.kills >= 3 && !p.wname && M.items) {
+        const best = p.inv.filter((i) => M.items[i] && M.items[i].pow).sort((a, b) => M.items[b].pow - M.items[a].pow)[0];
+        if (best) { p.wname = { it: best, n: pick(LF.WEAPON_NAMES) }; lpush([p], subX(LF.MT2.weaponName, p.wname.n), "nick", { pri: 2 }); }
+      }
+      // Deuda de vida
+      if (p.debt != null && P[p.debt].alive) {
+        const s2 = P[p.debt];
+        if ((!MAP || s2.z === p.z) && ((s2.hunger >= 2 && p.inv.includes("food")) || Math.random() < 0.06)) {
+          if (s2.hunger >= 2 && p.inv.includes("food")) { p.inv.splice(p.inv.indexOf("food"), 1); s2.hunger = 0; }
+          if (cfg.rel) X.both(p, s2, 15); p.debt = null; lpush([p, s2], LF.MT2.debtPay, "relief", { pri: 2 });
+        }
+      }
+      // Volver donde cayó alguien querido
+      if (MAP) for (const d of P) if (!d.alive && d.deathZ === p.z && !p.mourned.has(d.id) && (p.partner === d.id || R[p.id][d.id] >= 60) && Math.random() < 0.3) { p.mourned.add(d.id); lpush([p], LF.MT2.placeMourn, "mourn", { pri: 1, x: d.id }); break; }
+      // Secretos: descubrir
+      for (const q of mates) for (const sc of q.secrets) {
+        if (p.knows.some((k) => k.who === q.id && k.t === sc.t)) continue;
+        if (Math.random() < 0.05 * (has(p, "cunning") ? 2 : 1) * (has(p, "wise") ? 1.5 : 1)) { p.knows.push({ who: q.id, t: sc.t }); lpush([p, q], subX(LF.MT2.discover, LF.SECRETS[sc.t]), "secret", { pri: 2 }); }
+      }
+      // Qué hacer con lo que sabe
+      if (p.knows.length && Math.random() < 0.3) {
+        const k = p.knows.shift(), q = P[k.who];
+        if (q.alive && (!MAP || q.z === p.z)) {
+          const st = LF.SECRETS[k.t];
+          if ((has(p, "ambitious") || has(p, "cunning") || has(p, "treacherous") || has(p, "aggressive")) && q.inv.length) { const it = q.inv[ri(q.inv.length)]; X.take(q, p, it); if (cfg.rel) X.add(q, p, -35); lpush([p, q], subX(LF.MT2.blackmail, st), "secret", { pri: 2, stolen: it }); }
+          else if (has(p, "kind") || has(p, "loyal") || has(p, "vengeful") || R[p.id][q.id] < 0) { for (const o of alive()) if (o !== q && cfg.rel) X.add(o, q, -25); q.exposed = k; q.secrets = q.secrets.filter((s3) => s3.t !== k.t); lpush([p, q], subX(LF.MT2.expose, st), "secret", { pri: 3, must: true }); }
+          else { q.debt = p.id; if (cfg.rel) X.add(q, p, 10); lpush([p, q], subX(LF.MT2.silence, st), "secret", { pri: 1 }); }
+        }
+      }
+      // Rumores
+      if ((has(p, "cunning") || has(p, "treacherous")) && mates.length && Math.random() < 0.03) {
+        const q = pick(alive().filter((o) => o !== p && !sameSide(o, p)));
+        if (q) { for (const l of mates) if (l !== q && cfg.rel) X.add(l, q, -20); lpush([p, q], LF.MT2.rumor, "secret", { pri: 1 }); }
+      }
+      // Lugares especiales
+      const sp = MAP && MAP.zones[p.z].special;
+      if (sp && !p.visited.has(p.z) && Math.random() < 0.4) {
+        p.visited.add(p.z);
+        const k = sp.k;
+        if (k === "temple") { moodBy(p, 25); p.stress = 0; lpush([p], LF.PT.temple, "place", { pri: 2 }); }
+        else if (k === "spring") { p.wounds = 0; p.woundAge = 0; if (p.ill) { for (const a of arcs) if (!a.done && a.type === "illness" && a.ids[0] === p.id) { a.done = true; if (ARCS.illness.onEnd) ARCS.illness.onEnd([p], a); } p.ill = 0; } lpush([p], LF.PT.spring, "place", { pri: 2 }); }
+        else if (k === "tower") { X.lv(p, 1); lpush([p], LF.PT.tower, "place", { pri: 1 }); }
+        else if (k === "vault") {
+          if (!sp.used) { sp.used = true; const it = M.items && CO ? pick(CO.SPECIAL_IDS.filter((i) => M.items[i])) : null; if (it) give(p, it); else X.lv(p, 2); lpush([p], LF.PT.vault, "place", { must: true, got: it }); }
+          else lpush([p], LF.PT.vaultEmpty, "comic", { pri: 0 });
+        } else if (k === "shrine") {
+          if (Math.random() < 0.5) { const it = M.items && CO ? pick(CO.SPECIAL_IDS.filter((i) => M.items[i])) : null; if (it) give(p, it); else X.lv(p, 1); lpush([p], LF.PT.shrineGift, "place", { pri: 2, got: it }); }
+          else { if (ARCS.curse) X.startArc("curse", [p]); moodBy(p, -10); lpush([p], LF.PT.shrine, "worse", { pri: 2 }); }
+        } else if (k === "bunker" && !sp.used) { sp.used = true; give(p, "food"); give(p, "water"); if (M.pack) give(p, pick(M.pack)); lpush([p], LF.PT.bunker, "place", { must: true }); }
+      }
+      // Objetivo cumplido
+      if (!p.goalDone && p.goal) {
+        const gl = p.goal.t;
+        const ok = p.goalDoneNow || (gl === "glory" && p.nick) || (gl === "love" && p.partner != null) || (gl === "wealth" && CO && p.inv.some((i) => CO.SPECIAL_IDS.includes(i))) || (gl === "beast" && p.pet);
+        if (ok) { p.goalDone = true; moodBy(p, 15); lpush([p], subX(LF.LT.goalDone, goalText(p)), "goal", { must: true }); }
+      }
+    }
+    // Funerales
+    for (const d of lastDeaths.filter((x) => r - x.r <= 1 && !x.done)) {
+      const mourners = alive().filter((q) => (!MAP || q.z === d.z) && (q.partner === d.v || R[q.id][d.v] >= 40 || (P[d.v].al != null && q.al === P[d.v].al)));
+      if (mourners.length && Math.random() < 0.45) {
+        d.done = true;
+        if (mourners.length >= 2) { if (cfg.rel) X.both(mourners[0], mourners[1], 12); lpush(mourners.slice(0, 2), LF.LT.funeral, "mourn", { pri: 2, x: d.v, z: d.z }); }
+        else lpush([mourners[0]], LF.LT.burial, "mourn", { pri: 1, x: d.v, z: d.z });
+      }
+    }
+    // Grupos: tribus, líderes, golpes, exilios, juicios, treguas y trueques
+    for (const [id] of [...tribes]) if (!alls.has(id)) { tribes.delete(id); leaders.delete(id); }
+    for (const [id, set] of alls) {
+      const mem = [...set].map((i) => P[i]).filter((q) => q.alive);
+      if (mem.length < 2) continue;
+      const score = (q) => q.lv + (has(q, "charismatic") ? 3 : 0) + (has(q, "hero") ? 2 : 0) + (has(q, "strong") ? 1 : 0);
+      let lead = leaders.get(id); if (lead == null || !P[lead].alive || P[lead].al !== id) { lead = mem.sort((a, b) => score(b) - score(a))[0].id; leaders.set(id, lead); }
+      if ((mem.length >= 3 || (mem.length >= 2 && r >= 4)) && !tribes.has(id) && Math.random() < (mem.length >= 3 ? 0.35 : 0.08)) {
+        const [a1, a2] = pick(LF.TRIBE_A), [b1, b2] = pick(LF.TRIBE_B); const tn = { es: `${a1} ${b1}`, en: `${a2} ${b2}` }; tribes.set(id, tn);
+        lpush([P[lead], mem.find((q) => q.id !== lead)], subX(LF.GT.tribe, tn), "tribe", { must: true, al: id });
+      }
+      const tn = tribes.get(id) || { es: "el grupo", en: "the group" };
+      // Golpe
+      const rival = mem.find((q) => q.id !== lead && (has(q, "ambitious") || has(q, "treacherous")) && power(q) > power(P[lead]) + 2);
+      if (rival && Math.random() < 0.1) { if (cfg.rel) X.add(P[lead], rival, -40); leaders.set(id, rival.id); lpush([rival, P[lead]], subX(LF.GT.coup, tn), "tribe", { pri: 3 }); }
+      // Juicio o exilio
+      if (mem.length >= 3) {
+        const accused = mem.find((q) => q.exposed && (q.exposed.t === "betray" || q.exposed.t === "theft" || q.exposed.t === "hoard"));
+        if (accused) {
+          const others = mem.filter((q) => q !== accused), avg = others.reduce((s3, q) => s3 + R[q.id][accused.id], 0) / others.length;
+          accused.exposed = null;
+          if (avg > 10) lpush([accused, others[0]], subX(LF.GT.trialForgive, tn), "trial", { must: true });
+          else if (avg > -40 || alive().length <= 2) { accused.inv.length = 0; leave(accused); lpush([accused], subX(LF.GT.trialPunish, tn), "trial", { must: true, broke: true }); }
+          else lpush([accused], subX(LF.GT.trialExecute, tn), "trial", { must: true, die: true });
+        } else {
+          const out = mem.find((q) => q.id !== lead && mem.filter((o) => o !== q).reduce((s3, o) => s3 + R[o.id][q.id], 0) / (mem.length - 1) < -25);
+          if (out && Math.random() < 0.3) { leave(out); out.mem.push({ t: "betrayed", b: lead, x: null, at: steps.length, done: false }); lpush([out], subX(LF.GT.exile, tn), "trial", { must: true, broke: true }); }
+        }
+      }
+    }
+    if (!TEAMS && MAP) {
+      const ls = [...leaders].filter(([id, l]) => alls.has(id) && P[l].alive);
+      for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
+        const a = P[ls[i][1]], b = P[ls[j][1]];
+        if (a.z !== b.z || truced(a, b) || Math.random() > 0.1) continue;
+        if (X.avg(a, b) > -20) { truces.set(pk(a.al, b.al), r + 2); lpush([a, b], LF.GT.truce, "peace", { pri: 2 }); }
+        else if (a.inv.includes("food") && b.inv.length) { X.take(a, b, "food"); const it = b.inv.find((x2) => x2 !== "food"); if (it) X.take(b, a, it); lpush([a, b], LF.GT.trade, "relief", { pri: 1 }); }
+      }
+    }
+    // Exclusivos de cada universo
+    if (!M.houses && !M.zombies && Math.random() < 0.15) {
+      const aud = (q) => q.fame.kills * 2 + q.fame.escapes + q.fame.comic + q.fame.tames * 2 + q.fame.saves * 2 + (q.partner != null ? 2 : 0);
+      const fav = alive().filter((q) => r - q.lastSponsor >= 2).sort((a, b) => aud(b) - aud(a))[0];
+      if (fav && aud(fav) >= 2 && M.pack) { fav.lastSponsor = r; const it = pick(M.pack); give(fav, it); lpush([fav], LF.GT.sponsor, "find", { pri: 2, got: it }); }
+    }
+    if (M.houses) {
+      const p = pick(alive());
+      if (p && Math.random() < 0.06 && H[p.g].wealth >= 40) { X.stat(p, "wealth", -15); X.stat(p, "army", 10); lpush([p], LF.GT.mercs, "war", { pri: 2 }); }
+      else if (p && Math.random() < 0.06 && H[p.g].wealth < 18 && X.loseLand(p)) { X.stat(p, "army", -5); lpush([p], LF.GT.revolt, "war", { pri: 2 }); }
+      else if (p && Math.random() < 0.04) { const q = alive().find((o) => o !== p && o.g === p.g); if (q) { X.lv(q, 1); if (cfg.rel) X.add(q, p, 15); lpush([p, q], LF.GT.council, "ally", { pri: 1 }); } }
+    }
+    if (M.zombies) {
+      for (const p of alive()) {
+        if (p.bitten && !p.biteHidden && zoneMates(p).some((q) => sameSide(p, q)) && Math.random() < 0.5) { p.biteHidden = true; addSecret(p, "bitten"); lpush([p], LF.GT.hideBite, "secret", { pri: 2 }); }
+        else if (p.biteHidden && p.bitten) {
+          const q = zoneMates(p).find((o) => sameSide(p, o));
+          if (q && Math.random() < 0.3) {
+            p.biteHidden = false; lpush([p, q], LF.GT.biteFound, "secret", { must: true });
+            if (R[q.id][p.id] >= 50 || has(q, "kind")) { leave(p); lpush([p, q], LF.GT.biteMercy, "mourn", { must: true }); }
+            else if (alive().length > 2) lpush([p, q], LF.GT.biteEnd, "betray", { must: true, die: true, killer: q, noRise: true });
+          }
+        }
+      }
+      if (MAP && Math.random() < 0.06) {
+        const p = pick(alive().filter((q) => ["city", "suburb"].includes(MAP.zones[q.z].bio)));
+        if (p) { if ((has(p, "ambitious") || has(p, "treacherous")) && Math.random() < 0.4) { moodBy(p, 5); lpush([p], LF.GT.raidersJoin, "betray", { pri: 1 }); } else { const lost = p.inv.filter((i) => i === "food" || i === "water").slice(0, 2); for (const it of lost) p.inv.splice(p.inv.indexOf(it), 1); lpush([p], LF.GT.raiders, "worse", { pri: 1, used: lost[0] }); } }
+      }
+      if (MAP && Math.random() < 0.03) { const p = pick(alive()); if (p) lpush([p], LF.GT.radio, "find", { pri: 0, z: ri(MAP.zones.length) }); }
+    }
+    // Narrador: ritmo
+    if (NARR.cruel && ++sinceCruel >= 3) {
+      const top = alive().slice().sort((a, b) => b.kills - a.kills || b.lv - a.lv)[0];
+      if (top && top.kills >= 2 && alive().length > 3) { sinceCruel = 0; top.wounds = Math.min(3, top.wounds + 1); lpush([top], LF.NT.cruel, "worse", { pri: 2 }); }
+    }
+    lflush(ph, dead);
+  }
+  function goalText(p) {
+    const g = LF.GOALS[p.goal.t]; if (!g) return "";
+    const xn = p.goal.x != null ? P[p.goal.x].name : "";
+    const lo = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+    return { es: lo(g.es.replace("$X", xn)), en: lo(g.en.replace("$X", xn)) };
+  }
+  function lflush(ph, dead) {
+    const must = LQ.filter((e) => e.must), rest = LQ.filter((e) => !e.must).sort((a, b) => b.pri - a.pri).slice(0, 4);
+    const keep = new Set([...must, ...rest]);
+    for (const e of LQ) {
+      if (!keep.has(e) || over()) continue;
+      const ids = e.ids.filter(Boolean);
+      if (!ids.length || ids.some((q) => !q.alive)) continue;
+      if (e.die && alive().length <= 2) continue;
+      const ev = cur = base(ids, e.text);
+      ev.kind = e.kind; if (MAP) ev.z = e.z != null ? e.z : ids[0].z;
+      if (e.x != null) ev.x = e.x;
+      if (e.got) ev.got.push(e.got); if (e.used) ev.used.push(e.used); if (e.stolen) ev.stolen.push(e.stolen);
+      if (e.earned) ev.earned = [ids[0].id, e.earned];
+      if (e.nick) ev.nick = [ids[0].id, ids[0].nick];
+      if (e.beastSlain) ev.beastSlain = ids[0].id;
+      if (e.broke) ev.broke = true;
+      if (e.al != null) ev.tribe = [e.al, tribes.get(e.al)];
+      if (e.die) { ev.noRise = !!e.noRise; kill(ids[0], e.killer || null, ph, ev, dead); if (e.killer) e.killer.kills++; }
+      steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null;
+    }
+    LQ.length = 0;
+  }
+  // Al final de cada fase: el ritmo del narrador para la siguiente.
+  function paceAfter(nDead) {
+    if (!LF) return;
+    if (NARR.chaos) { pace = 0.5 + Math.random() * 1.3; return; }
+    quiet = nDead ? 0 : quiet + 1;
+    const heavy = nDead >= Math.max(3, alive().length / 4);
+    pace = heavy ? 0.6 : quiet >= 2 ? 1.6 : 1;
   }
 
   // ---- historias que duran varios días ----
@@ -1289,14 +1687,15 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   };
   const markUsed = (t) => { const u = usedT.get(t) || { n: 0 }; usedT.set(t, { ph: phaseNo, r, n: u.n + 1 }); };
 
+  initLife();
   let r = 0, firstPhase = true;
   const pending = [];
   while (!over() && r < 60) {
-    r++;
+    r++; newWeather();
     for (const ph of M.phases(r, alive().length)) {
       phaseNo++; curPh = ph;
       if (over()) break;
-      steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
+      steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap(), w: LF ? W : null });
       forceRupture();
       const dead = [];
       if (!ph.gather && ph.id !== "b") houseDiplomacy(ph);
@@ -1304,7 +1703,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         moveAll();
         // Tras marchar, los ejércitos enemigos que coinciden chocan y se reparten las tierras.
         if (ph.id !== "b" && !over()) { battles(ph, dead); territoryUpkeep(ph); }
-        zombieUpkeep(ph, dead); upkeep(ph, dead); if (!over()) compUpkeep(ph, dead); if (!over()) arcUpkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead);
+        zombieUpkeep(ph, dead); upkeep(ph, dead); if (!over()) compUpkeep(ph, dead); if (!over()) lifeUpkeep(ph, dead); if (!over()) arcUpkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead);
       }
       // Una reunión (la boda): todo el mundo acude al mismo sitio y después vuelve a casa.
       const homes = new Map();
@@ -1315,7 +1714,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         if (M.gatherText) { const ev = cur = base(alive().slice(0, 4), M.gatherText); ev.kind = "travel"; ev.z = z; steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; }
       }
       firstPhase = false;
-      const lethal = Math.min(0.92, (ph.l + (r - 1) * M.ramp) * lethalMul);
+      const lethal = Math.min(0.92, (ph.l + (r - 1) * M.ramp) * lethalMul * (LF ? pace * (NARR.lethal || 1) * (WMUL().lethal || 1) : 1));
       let pool = shuffle(alive());
       while (pool.length && !over()) {
         // En cuanto quedan dos bandos y poca gente, empieza el final (salvo en la primera fase).
@@ -1391,11 +1790,12 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
             const v = act[t.k[0]], k = t.by.length ? act[t.by[0]] : null;
             // Carismático: a veces convence a quien iba a matarle de que le deje vivir.
             const talk = k && has(v, "charismatic") && ESC.talked && !has(k, "aggressive") ? 0.25 : 0;
-            const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0) + talk;
+            const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0) + (has(v, "survivor") ? 0.25 : 0) + talk;
             if (p && Math.random() < p) {
               const esc = k ? [k, v] : [v];
               const byTalk = talk && Math.random() < talk / p;
               ev = cur = base(esc, byTalk ? ESC.talked : k ? ESC.attack : ESC.alone);
+              if (LF) v.fame.escapes++;
               ev.kind = "escape"; ev.trait = [v.id, byTalk ? "charismatic" : has(v, "lucky") ? "lucky" : "cunning"]; if (MAP) ev.z = v.z;
               if (k && cfg.rel) { X.add(v, k, -45); X.mem(v, "attacked", { b: k }); }
               steps.push({ type: "ev", ev, left: alive().length, s: snap() });
@@ -1437,6 +1837,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
             if (team.length > 1 && !team.every((p) => allied(p, team[0]))) ev.al = join(team);
           }
           if (t.same && t.k.length && killer) { leave(killer); ev.broke = true; ev.kind = "betray"; }
+          if (LF) { if (t.steal && sameSide(act[0], act[1])) addSecret(act[0], "theft", act[1]); if (t.kind === "comic" || t.kind === "stupid") act[0].fame.comic++; }
           if (cfg.rel) for (const [x, y] of pairs(act)) {
             if (!x.alive || !y.alive) continue;
             const was = before.get(x.id + "-" + y.id), now = status(x, y);
@@ -1451,7 +1852,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         steps.push({ type: "ev", ev, left: alive().length, s: snap() });
         cur = null;
       }
-      pending.push(...dead);
+      pending.push(...dead); paceAfter(dead.length);
       if (homes.size && !over()) {
         for (const [p, z] of homes) if (p.alive) p.z = z;
         if (M.homeText) { const ev = cur = base(alive().slice(0, 4), M.homeText); ev.kind = "travel"; ev.z = alive()[0].z; steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; }
@@ -1467,5 +1868,5 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   const surv = alive().sort((a, b) => b.kills - a.kills || b.lv - a.lv);
   const rank = [...surv, ...order.slice().reverse().map((id) => P[id])];
   steps.push({ type: "win", w: surv[0].id, left: surv.length, s: snap() });
-  return { mode: M.id, size, cfg, P, steps, rank, houses: !!M.houses, teams: TEAMS, map: MAP };
+  return { mode: M.id, size, cfg, P, steps, rank, houses: !!M.houses, teams: TEAMS, map: MAP, world, narr: narrKey };
 }

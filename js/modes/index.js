@@ -14,3 +14,4 @@ export { REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./relations.js";
 export { FINALE } from "./finale.js";
 export { ARCS, ARC_TAGS, ARC_NAMES, ILLNESS } from "./arcs.js";
 export * as COMP from "./companions.js";
+export * as LIFE from "./life.js";

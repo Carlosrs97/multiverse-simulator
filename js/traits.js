@@ -20,6 +20,9 @@ export const TRAITS = {
   wise:        { c: "#c7d1e0", n: L("Sabio", "Wise"),               d: L("Aprende rápido, evita los accidentes, sabe curar y encuentra más agua y comida.", "Learns fast, avoids accidents, knows how to heal and finds more water and food.") }
 };
 export const TRAIT_IDS = Object.keys(TRAITS);
+// Rasgos que se ganan jugando (no se eligen ni salen al azar).
+import { EARNED } from "./modes/life.js";
+Object.assign(TRAITS, EARNED);
 
 // Da 1 o 2 rasgos compatibles al azar.
 export function randomTraits() {
