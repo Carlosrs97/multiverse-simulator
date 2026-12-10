@@ -79,9 +79,11 @@ function healthHTML(p, t) {
   const [, key, col] = HEALTH.find(([max]) => c < max);
   const lab = (k) => fillText(tx("health")[k], { A: p }, () => "");
   const bits = [];
-  if (wounds) bits.push(`<span class="hb" style="--hc:#ff7a6b" title="${esc(plain(lab("wounds")))}">${icon("medkit")}${wounds}</span>`);
-  if (hunger >= 2) bits.push(`<span class="hb" style="--hc:#7ed46b" title="${esc(plain(lab("hunger")))}">${icon("food")}${hunger}</span>`);
-  if (thirst >= 2) bits.push(`<span class="hb" style="--hc:#4fb0ff" title="${esc(plain(lab("thirst")))}">${icon("water")}${thirst}</span>`);
+  // Necesidades en palabras (no con iconos de objetos, para no confundirlas con lo que lleva encima).
+  const nd = tx("needs");
+  if (wounds) bits.push(`<span class="need" style="--hc:#ff7a6b">${esc(nd.wounds(wounds))}</span>`);
+  if (hunger >= 2) bits.push(`<span class="need" style="--hc:#9be07f">${esc(hunger >= 4 ? nd.starving : nd.hungry)}</span>`);
+  if (thirst >= 2) bits.push(`<span class="need" style="--hc:#6fc2ff">${esc(thirst >= 3 ? nd.parched : nd.thirsty)}</span>`);
   if (key === "ok" && !bits.length) return "";
   return (key === "ok" ? "" : `<span class="hs-chip" style="--hc:${col}">${lab(key)}</span>`) + bits.join("");
 }
@@ -296,7 +298,14 @@ function evHTML(st, fresh) {
   const avs = (ev.kind === "global" ? `<span class="gico">${icon(GLOBAL_ICON[ev.gid] || "globe")}</span>` : "") + ev.ids.map((id) => av(P(id), { dead: ev.k.includes(id) })).join("") + (ev.x != null ? `<span class="ghost">${av(P(ev.x), { dead: true })}</span>` : "");
   const link = al != null ? `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M12 30 Q50 -6 88 30"/></svg>` : "";
   const hearts = cls.includes("love") ? `<span class="hearts">${icon("heart")}${icon("heart")}${icon("heart")}</span>` : "";
-  const tags = [
+  const names = (ids) => ids.map((id) => P(id).name).join(", ");
+  const out = ev.out ? [
+    ev.out.k.length ? `<span class="tag out-k">${icon("x")}<span>${esc(tx("outDie", names(ev.out.k)))}</span></span>` : "",
+    ev.out.hurt.length ? `<span class="tag out-h">${icon("medkit")}<span>${esc(tx("outHurt", names(ev.out.hurt)))}</span></span>` : "",
+    ev.out.safe.length ? `<span class="tag out-s">${icon("base")}<span>${esc(tx("outSafe", names(ev.out.safe)))}</span></span>` : "",
+    !ev.out.k.length && !ev.out.hurt.length && ev.ids.length && !["drop", "rain", "harvest", "heat", "surge", "winterSurge"].includes(ev.gid) ? `<span class="tag out-s">${icon("star")}<span>${esc(tx("outNone"))}</span></span>` : ""
+  ] : [];
+  const tags = [...out,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
     ev.kind === "stupid" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("stupidTag"))}</span></span>` : "",
@@ -508,6 +517,14 @@ function buildMap() {
 // Inventario agrupado: agua y comida se acumulan y se muestran con su cantidad.
 const invGroups = (inv) => { const m = new Map(); inv.forEach((it) => m.set(it, (m.get(it) || 0) + 1)); return [...m]; };
 const qty = (n) => (n > 1 ? `<b class="qty">${n}</b>` : "");
+// Provisiones (agua y comida) en una pastilla aparte con su cantidad escrita; el resto, como iconos.
+const SUP = ["water", "food"];
+function supHTML(inv, items) {
+  const parts = SUP.map((k) => [k, inv.filter((i) => i === k).length]).filter(([, n]) => n);
+  if (!parts.length) return "";
+  const t = parts.map(([k, n]) => `${items[k][S.lang]}: ${n}`).join(" · ");
+  return `<span class="sup" title="${esc(tx("supplies"))} — ${esc(t)}">${parts.map(([k, n]) => `<span style="color:${items[k].c}">${icon(k)}<b>${n}</b></span>`).join("")}</span>`;
+}
 function mapTipHTML(target) {
   const st = game.steps[idx], s = st.s;
   const pd = target.closest(".pd");
@@ -520,7 +537,7 @@ function mapTipHTML(target) {
       <div class="mt-r"><span class="lv">${esc(tx("lvShort", lv))}</span>${kills ? `<span class="k">${esc(tx("killsN", kills))}</span>` : ""}${moodHTML(p, t[10])}${healthHTML(p, t)}</div>
       ${p.traits.length ? `<div class="mt-r">${traitChips(p.traits, "sm")}</div>` : ""}
       ${partner != null && s.p[partner][0] ? `<div class="mt-r pt">${icon("heart")}${esc(P(partner).name)}</div>` : ""}
-      ${inv.length ? `<div class="mt-r inv">${invGroups(inv).map(([it, n]) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}${qty(n)}</i>` : "").join("")}<small>${esc(invGroups(inv).map(([it, n]) => (items[it] ? items[it][S.lang] : it) + (n > 1 ? " ×" + n : "")).join(", "))}</small></div>` : ""}`;
+      ${inv.length ? `<div class="mt-r inv">${supHTML(inv, items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it]) => items[it] ? `<i style="color:${items[it].c}" title="${esc(items[it][S.lang])}">${icon(it)}</i>` : "").join("")}<small>${esc(invGroups(inv).map(([it, n]) => (items[it] ? items[it][S.lang] : it) + (n > 1 ? " ×" + n : "")).join(", "))}</small></div>` : ""}`;
   }
   const g = target.closest(".grave, .base");
   if (g) return `<b>${esc(g.querySelector("title")?.textContent || "")}</b>`;
@@ -795,7 +812,7 @@ function renderSide(fresh) {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
       const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : "";
       const old = prevS.p[p.id][3];
-      const items = m.items && alive ? `<div class="inv">${invGroups(inv).map(([it, n]) => `<i class="${old.filter((o) => o === it).length >= n ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${n > 1 ? " ×" + n : ""}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}${qty(n)}</i>`).join("")}</div>` : "";
+      const items = m.items && alive ? `<div class="inv">${supHTML(inv, m.items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it, n]) => `<i class="${old.filter((o) => o === it).length >= n ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${n > 1 ? " ×" + n : ""}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}${qty(n)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";
       const open = openMem === p.id;
       return `<button type="button" class="mem${alive ? "" : " out"}${open ? " open" : ""}" data-mem="${p.id}" aria-expanded="${open}">${av(p, { dead: !alive, al: alive ? a : null })}<span class="nm">${esc(p.name)}${alive ? `<small class="lv">${esc(tx("lvShort", lv))}</small>` : ""}</span><span class="k">${k ? esc(tx("killsN", k)) : ""}</span>${heart || items || p.traits.length || health || (game.map && alive) ? `<span class="sub">${game.map && alive ? `<span class="zl">${esc(zoneName(s.m.z[p.id]))}</span>` : ""}${health}${traitChips(p.traits, "sm")}${heart}${items}</span>` : ""}</button>${open ? `<ul class="memory">${memLines(p)}</ul>` : ""}`;

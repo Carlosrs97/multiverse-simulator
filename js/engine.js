@@ -569,16 +569,16 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
     const ev = cur = base(g.all ? [] : here.slice(0, 6), g.t);
     ev.kind = "global"; ev.z = z; ev.gid = g.id;
     // Quien está en su base (y la base sigue en pie) casi siempre se libra de lo peor.
-    const saved = [];
+    const saved = [], w0 = new Map(alive().map((p) => [p, p.wounds]));
     const safe = (p) => { const b = baseHere(p); if (b && Math.random() < 0.85) { if (!saved.includes(p)) saved.push(p); return true; } return false; };
     g.fx({ X, z, here, all: alive(), safe, kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
+    // Se deja claro a quién le ha pasado qué: quién muere, quién sale herido y quién se salva en su base.
+    const hurt = [...w0].filter(([p, w]) => p.alive && p.wounds > w).map(([p]) => p.id);
+    const ok = saved.filter((p) => p.alive).map((p) => p.id);
+    ev.out = { k: ev.k.slice(), hurt, safe: ok };
+    ev.ids = [...new Set([...ev.k, ...hurt, ...ok, ...ev.ids])].slice(0, 8);
     steps.push({ type: "ev", ev, left: alive().length, s: snap() });
     cur = null;
-    const ok = saved.filter((p) => p.alive && baseHere(p));
-    if (ok.length && M.baseShelter) {
-      const e2 = cur = base(ok.slice(0, 1), M.baseShelter); e2.kind = "escape"; e2.z = ok[0].z;
-      steps.push({ type: "ev", ev: e2, left: alive().length, s: snap() }); cur = null;
-    }
   }
 
   // ---- final épico ----

@@ -489,3 +489,13 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 
 .comic-tag{color:#ffd83d}
 .ev.comic{border-color:rgba(255,216,61,.35)}
+
+/* Necesidades y provisiones */
+.need{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font:700 10.5px/16px Inter,system-ui;color:var(--hc);background:color-mix(in srgb,var(--hc) 14%,transparent);border:1px solid color-mix(in srgb,var(--hc) 40%,transparent)}
+.sup{display:inline-flex;align-items:center;gap:7px;padding:1px 8px;height:22px;border-radius:7px;background:var(--bg2);border:1px solid var(--line)}
+.sup>span{display:inline-flex;align-items:center;gap:2px}
+.sup .ico{width:12px;height:12px}
+.sup b{font:700 11px Inter,system-ui;color:#fff}
+.inv{align-items:center}
+/* Resultado de los eventos globales */
+.out-k{color:#ff6b5b}.out-h{color:#ffb35c}.out-s{color:#5fd38a}
