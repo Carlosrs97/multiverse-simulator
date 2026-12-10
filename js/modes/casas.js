@@ -197,7 +197,28 @@ const EVENTS = [
   T("b",2,"{A} y {B} se juran amor eterno durante la boda… de otros.","{A} and {B} swear eternal love during the wedding… someone else's.",{ fx: (X, a, b) => X.both(a, b, 25) }),
   T("b",1,"{A} se emborracha en la boda y desvela los secretos de {hA}.","{A} gets drunk at the wedding and spills {hA}'s secrets.",{ kind: "comic", fx: (X, a) => X.stat(a, "diplo", -8) }),
   T("b",2,"Los músicos dejan de tocar. {A} saca un puñal y apuñala a {B}.","The musicians stop playing. {A} pulls a dagger and stabs {B}.",{ k: [1], by: [0], w: 0.7 }),
-  T("b",3,"{A} pide la mano de {B} delante de todos. {C} se levanta y se va.","{A} asks for {B}'s hand in front of everyone. {C} stands up and leaves.",{ fx: (X, a, b, c) => { X.both(a, b, 25); X.add(c, a, -25); } })
+  T("b",3,"{A} pide la mano de {B} delante de todos. {C} se levanta y se va.","{A} asks for {B}'s hand in front of everyone. {C} stands up and leaves.",{ fx: (X, a, b, c) => { X.both(a, b, 25); X.add(c, a, -25); } }),
+  // ---- más variedad en la corte y la guerra ----
+  T("c",1,"{A} pasa el día recibiendo a campesinos con quejas.","{A} spends the day receiving peasants with grievances.",{ fx: (X, a) => X.stat(a, "diplo", 2) }),
+  T("c",1,"{A} revisa las cuentas de {hA} y descubre que alguien roba.","{A} checks {hA}'s accounts and discovers someone is stealing.",{ fx: (X, a) => X.stat(a, "wealth", 4) }),
+  T("c",1,"{A} encarga un retrato para la galería de {hA}.","{A} commissions a portrait for {hA}'s gallery.",{ fx: (X, a) => X.stat(a, "wealth", -3) }),
+  T("c",1,"{A} entrena con la espada al amanecer, como cada día.","{A} trains with the sword at dawn, as every day.",{ xp: [0] }),
+  T("c",1,"{A} lee viejas crónicas en la biblioteca del castillo.","{A} reads old chronicles in the castle library.",{ xp: [0] }),
+  T("c",1,"{A} sale de caza y vuelve con un jabalí enorme.","{A} goes hunting and comes back with a huge boar.",{ fx: (X, a) => X.stat(a, "diplo", 2) }),
+  T("c",1,"{A} recibe un cuervo con malas noticias y no se lo cuenta a nadie.","{A} receives a raven with bad news and tells no one.",{}),
+  T("c",2,"{A} y {B} juegan una partida de ajedrez que dura toda la noche.","{A} and {B} play a game of chess that lasts all night.",{ fx: (X, a, b) => X.both(a, b, 8) }),
+  T("c",2,"{A} insulta el escudo de {hB} delante de {B}.","{A} insults {hB}'s sigil in front of {B}.",{ fx: (X, a, b) => X.add(b, a, -25) }),
+  T("c",2,"{A} y {B} cabalgan juntos por los bosques de la corona.","{A} and {B} ride together through the crown's forests.",{ fx: (X, a, b) => X.both(a, b, 10) }),
+  T("c",2,"{A} regala a {B} un halcón adiestrado.","{A} gifts {B} a trained falcon.",{ fx: (X, a, b) => X.add(b, a, 18) }),
+  T("c",1,"El bufón de {hA} se burla de {A}. {A} se ríe más que nadie.","{hA}'s jester mocks {A}. {A} laughs harder than anyone.",{ kind: "comic", fx: (X, a) => X.stat(a, "diplo", 2) }),
+  T("w",1,"{A} revisa las defensas del campamento de {hA} bajo la lluvia.","{A} inspects {hA}'s camp defenses in the rain.",{ xp: [0] }),
+  T("w",1,"{A} escribe a casa desde el frente.","{A} writes home from the front.",{}),
+  T("w",1,"Los soldados de {hA} cantan canciones de guerra alrededor del fuego.","{hA}'s soldiers sing war songs around the fire.",{ fx: (X, a) => X.stat(a, "army", 2) }),
+  T("w",2,"{A} y {B} comparten tienda en campaña y se hacen inseparables.","{A} and {B} share a tent on campaign and become inseparable.",{ side: [[0, 1]], fx: (X, a, b) => X.both(a, b, 14) }),
+  T("w",2,"{A} y {B} se cruzan en un puente y ninguno cede el paso.","{A} and {B} meet on a bridge and neither gives way.",{ fx: (X, a, b) => X.both(a, b, -10) }),
+  T("b",1,"{A} baila con todo el mundo y se gana a media corte.","{A} dances with everyone and wins over half the court.",{ fx: (X, a) => X.stat(a, "diplo", 4) }),
+  T("b",1,"{A} se esconde en las cocinas para no tener que bailar.","{A} hides in the kitchens to avoid dancing.",{ kind: "comic" }),
+  T("b",2,"{A} y {B} se quedan hablando hasta que se apagan todas las velas.","{A} and {B} talk until every candle has burned out.",{ fx: (X, a, b) => X.both(a, b, 12) })
 ];
 
 export const casas = {

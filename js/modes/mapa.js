@@ -288,7 +288,20 @@ const OWN = [
   T("d",1,"Un rebaño en estampida cruza {Z}. {A} se sube a una roca a tiempo.","A stampeding herd crosses {Z}. {A} climbs a rock just in time.",{bio:["meadow"]}),
   T("d",1,"Un rebaño en estampida cruza {Z} y arrolla a {A}.","A stampeding herd crosses {Z} and tramples {A}.",{bio:["meadow"],k:[0],w:0.6}),
   T("n",2,"{A} y {B} ven una lluvia de estrellas desde {Z}. Piden el mismo deseo.","{A} and {B} watch a meteor shower from {Z}. They make the same wish.",{bio:["meadow","mountain","desert"],fx:(X,a,b)=>X.both(a,b,15)}),
-  T("dn",1,"{A} se hace fuerte en {Z} y espera a que vengan a por {A:them}.","{A} digs in at {Z} and waits for them to come.",{req:(X,a)=>X.hasBase(a),xp:[0]})
+  T("dn",1,"{A} se hace fuerte en {Z} y espera a que vengan a por {A:them}.","{A} digs in at {Z} and waits for them to come.",{req:(X,a)=>X.hasBase(a),xp:[0]}),
+  // ---- más variedad en el mapa ----
+  T("d",1,"{A} recorre {Z} de punta a punta para conocer el terreno.","{A} walks {Z} end to end to learn the terrain.",{xp:[0]}),
+  T("d",1,"{A} encuentra huellas frescas en {Z} y decide no seguirlas.","{A} finds fresh tracks in {Z} and decides not to follow them.",{}),
+  T("d",1,"{A} marca el camino por {Z} con piedras para no perderse.","{A} marks the path through {Z} with stones so as not to get lost.",{}),
+  T("d",1,"{A} encuentra en {Z} un refugio abandonado con algo útil dentro.","{A} finds an abandoned shelter in {Z} with something useful inside.",{get:"pack"}),
+  T("d",1,"El sol de {Z} deja a {A} agotad{A:o}.","The sun in {Z} leaves {A} exhausted.",{bio:["desert","meadow"]}),
+  T("d",1,"{A} se resbala en las rocas de {Z} y se tuerce un tobillo.","{A} slips on the rocks of {Z} and twists an ankle.",{bio:["mountain","caves"],wound:[0]}),
+  T("d",1,"{A} se esconde entre los juncos de {Z} y ve pasar a otros tributos.","{A} hides among the reeds of {Z} and watches other tributes go by.",{bio:["swamp","lake"]}),
+  T("d",1,"{A} se queda embobad{A:o} viendo el atardecer desde {Z}.","{A} stares at the sunset from {Z}, mesmerized.",{}),
+  T("d",2,"{A} y {B} se disputan el mejor sitio de {Z}. Al final lo comparten.","{A} and {B} argue over the best spot in {Z}. In the end they share it.",{fx:(X,a,b)=>X.both(a,b,6)}),
+  T("d",2,"{A} sorprende a {B} en {Z} y le roba sin que se dé cuenta.","{A} surprises {B} in {Z} and robs {B:them} without being noticed.",{req:(X,a,b)=>!X.sameSide(a,b)&&b.inv.length>0,fx:(X,a,b)=>{X.take(b,a,b.inv[0]);X.add(b,a,-20)}}),
+  T("n",1,"{A} pasa una noche tranquila en {Z}. Por fin duerme de un tirón.","{A} has a quiet night in {Z}. Finally sleeps straight through.",{}),
+  T("n",1,"El viento de {Z} no deja dormir a {A}.","The wind in {Z} keeps {A} awake.",{bio:["mountain","desert","meadow"]})
 ];
 
 // Eventos globales: no hay fases fijas, pero el mapa puede sorprender en cualquier momento.
@@ -325,8 +338,8 @@ export const mapa = {
   biomes: BIOMES,
   globals: GLOBALS,
   autoBase: {
-    solo: L("{A} decide quedarse en {Z} y levanta un refugio.", "{A} decides to stay in {Z} and builds a shelter."),
-    group: L("{A} y los suyos se instalan en {Z} y levantan una base.", "{A} and {A:their} group settle in {Z} and put up a base.")
+    solo: [L("{A} decide quedarse en {Z} y levanta un refugio.", "{A} decides to stay in {Z} and builds a shelter."), L("{A} encuentra un buen rincón en {Z} y lo convierte en su guarida.", "{A} finds a good corner in {Z} and turns it into a den.")],
+    group: [L("{A} y los suyos se instalan en {Z} y levantan una base.", "{A} and {A:their} group settle in {Z} and put up a base."), L("{A} y su grupo deciden hacerse fuertes en {Z}.", "{A} and {A:their} group decide to dig in at {Z}."), L("El grupo de {A} monta un campamento estable en {Z}.", "{A}'s group sets up a proper camp in {Z}.")]
   },
   baseShelter: L("{A} aguanta lo peor a cubierto en su base de {Z}.", "{A} rides out the worst under cover at {A:their} base in {Z}."),
   baseSafe: L("El peligro ronda {Z}, pero {A} está a salvo dentro de su base.", "Danger prowls {Z}, but {A} is safe inside {A:their} base."),

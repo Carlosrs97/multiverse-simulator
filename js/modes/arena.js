@@ -334,7 +334,33 @@ const EVENTS = [
   T("d",1,"{A} tropieza con su propia trampa.","{A} trips over {A:their} own trap.",{k:[0],kind:"stupid",w:0.5}),
   T("n",2,"{A} confunde la hoguera de {B} con la de su aliado. Error fatal.","{A} mistakes {B}'s campfire for an ally's. Fatal mistake.",{k:[0],by:[1],w:0.7}),
   T("n",2,"{A} estrangula a {B} con la cuerda mientras duerme.","{A} strangles {B} with the rope while {B:they} sleeps.",{k:[1],by:[0],need:"rope"}),
-  T("f",3,"{A} siembra explosivos alrededor del banquete. {B} y {C} no lo ven venir.","{A} plants explosives around the feast. {B} and {C} never see it coming.",{k:[1,2],by:[0],need:"explosives",use:true})
+  T("f",3,"{A} siembra explosivos alrededor del banquete. {B} y {C} no lo ven venir.","{A} plants explosives around the feast. {B} and {C} never see it coming.",{k:[1,2],by:[0],need:"explosives",use:true}),
+  // ---- más variedad para el día a día ----
+  T("d",1,"{A} pasa la mañana reforzando sus botas con corteza y cuerda.","{A} spends the morning reinforcing {A:their} boots with bark and rope.",{}),
+  T("d",1,"{A} encuentra un nido con huevos y se hace un desayuno de lujo.","{A} finds a nest with eggs and makes a luxury breakfast.",{eat:[0],get:"food"}),
+  T("d",1,"{A} se lava en un arroyo por primera vez en días. Se siente otra persona.","{A} washes in a stream for the first time in days. Feels like a new person.",{drink:[0]}),
+  T("d",1,"{A} practica en silencio movimientos de combate frente a un árbol.","{A} silently practices fighting moves in front of a tree.",{xp:[0]}),
+  T("d",1,"{A} descubre que las bayas rojas le dan dolor de tripa. Lo apunta mentalmente.","{A} learns the red berries give {A:them} a stomachache. Makes a mental note.",{kind:"comic"}),
+  T("d",1,"{A} sube a una roca alta y saluda a las cámaras. El público le adora.","{A} climbs a tall rock and waves at the cameras. The audience loves it.",{xp:[0]}),
+  T("d",1,"{A} esconde provisiones en tres sitios distintos por si acaso.","{A} hides supplies in three different places, just in case.",{}),
+  T("d",1,"{A} encuentra una cueva seca y la convierte en su escondite.","{A} finds a dry cave and turns it into a hideout.",{}),
+  T("d",1,"{A} oye un grito a lo lejos y decide no averiguar de quién era.","{A} hears a scream in the distance and decides not to find out whose it was.",{}),
+  T("d",1,"{A} encuentra una mochila vacía con un nombre bordado. Se la queda.","{A} finds an empty backpack with a name stitched on it. Keeps it.",{}),
+  T("d",2,"{A} y {B} se cruzan, se miran y cada uno sigue por su lado sin decir palabra.","{A} and {B} cross paths, stare, and each goes their way without a word.",{}),
+  T("d",2,"{A} ayuda a {B} a cruzar un río crecido.","{A} helps {B} across a swollen river.",{fx:(X,a,b)=>X.add(b,a,18)}),
+  T("d",2,"{A} y {B} compiten por ver quién trepa más alto. Gana {B}.","{A} and {B} compete to see who climbs higher. {B} wins.",{req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,6),kind:"comic"}),
+  T("d",2,"{A} le roba a {B} el sitio de caza. {B} se lo apunta.","{A} steals {B}'s hunting spot. {B} won't forget it.",{req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-18)}),
+  T("d",2,"{A} y {B} encuentran un mapa dibujado por otro tributo y lo comparten.","{A} and {B} find a map drawn by another tribute and share it.",{xp:[0,1],fx:(X,a,b)=>X.both(a,b,8)}),
+  T("d",3,"{A}, {B} y {C} se reparten un botín y nadie queda contento.","{A}, {B} and {C} split some loot and nobody is happy.",{side:true,get:"pack",fx:(X,a,b,c)=>{X.both(a,b,-4);X.both(a,c,-4)}}),
+  T("n",1,"{A} pasa la noche en vela afilando su arma.","{A} stays up all night sharpening {A:their} weapon.",{xp:[0]}),
+  T("n",1,"{A} oye un animal rondando el campamento y no se mueve hasta el amanecer.","{A} hears an animal prowling the camp and doesn't move until dawn.",{}),
+  T("n",1,"{A} habla en voz baja con alguien que ya no está.","{A} quietly talks to someone who's no longer here.",{}),
+  T("n",1,"{A} se despierta con el saco empapado por la lluvia.","{A} wakes up with the sleeping bag soaked by rain.",{}),
+  T("n",1,"{A} ve una estrella fugaz y pide salir de aquí.","{A} sees a shooting star and wishes to get out of here.",{}),
+  T("n",2,"{A} y {B} se cuentan historias de miedo y acaban sin dormir.","{A} and {B} tell each other scary stories and end up not sleeping.",{req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,8),kind:"comic"}),
+  T("n",2,"{A} roba la manta de {B} mientras duerme.","{A} steals {B}'s blanket while {B:they} sleeps.",{req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-15)}),
+  T("e",1,"Los vigilantes cambian el día por la noche de golpe. {A} se desorienta por completo.","The Gamemakers switch day to night in an instant. {A} is completely disoriented.",{}),
+  T("e",2,"Un muro de fuego separa a {A} y {B}. Se miran desde los dos lados.","A wall of fire separates {A} and {B}. They stare at each other from both sides.",{})
 ];
 
 export const arena = {

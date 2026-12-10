@@ -401,7 +401,14 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   };
   const actorLethal = (a, l) => Math.min(0.95, l * (has(a, "aggressive") ? 1.3 : 1) * (has(a, "kind") || has(a, "cowardly") ? 0.75 : 1) * (1 + cond(a) * 0.12)); // rasgo y estado
 
-  const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
+  const lastVar = new Map();
+  const variant = (text) => {
+    if (!Array.isArray(text)) return text;
+    let i = ri(text.length);
+    if (text.length > 1 && lastVar.get(text) === i) i = (i + 1 + ri(text.length - 1)) % text.length;
+    lastVar.set(text, i); return text[i];
+  };
+  const base = (act, text) => ({ t: variant(text), ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
   const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
 
   // Desesperación por agua o comida. Quien la padece suplica (amable o si hay confianza), roba (astuto)
@@ -587,8 +594,10 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     // Se eligen los más importantes, pero se cuentan en el orden en que pasaron
     // (primero la herida empeora, después se desangra), y nunca después de morir.
     const keep = new Set(evs.filter((e) => e.kind === "die"));
-    const fg = evs.filter((e) => e.kind === "forage");
-    evs.filter((e) => e.kind !== "die" && (e.kind !== "forage" || e === fg[Math.floor(Math.random() * fg.length)])).sort((a, b) => b.pri - a.pri).slice(0, 4).forEach((e) => keep.add(e));
+    // Rutina (buscar, beber, comer): como mucho un aviso de cada tipo por fase; el resto pasa sin contarse.
+    const one = {};
+    for (const k of ["forage", "drink", "eat"]) { const l = evs.filter((e) => e.kind === k); one[k] = l[Math.floor(Math.random() * l.length)]; }
+    evs.filter((e) => e.kind !== "die" && (!(e.kind in one) || e === one[e.kind])).sort((a, b) => b.pri - a.pri).slice(0, 4).forEach((e) => keep.add(e));
     for (const e of evs) {
       if (!keep.has(e)) continue;
       if (!e.p.alive || (e.q && !e.q.alive)) continue;
@@ -662,7 +671,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   function globalEvent(ph, dead, r) {
     if (!MAP || !M.globals || r < 2 || Math.random() > 0.3 + r * 0.02) return;
     const occupied = [...new Set(alive().map((p) => p.z))];
-    const g = weighted(M.globals.filter((x) => !x.needPeople || occupied.length))[0];
+    const g = weighted(M.globals.filter((x) => !x.needPeople || occupied.length), fresh)[0];
+    if (g) markUsed(g);
     if (!g) return;
     const z = g.anywhere ? ri(MAP.zones.length) : pick(g.needPeople ? occupied : MAP.zones.map((_, i) => i).filter((i) => inStorm(i)));
     const here = alive().filter((p) => p.z === z);
@@ -987,11 +997,24 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     return true;
   }
 
+  // Variedad: cada evento recuerda cuándo salió. En la misma fase casi no se repite,
+  // en los días siguientes sale menos, y cuanto más ha salido en la partida, menos probable es.
+  const usedT = new Map();
+  let phaseNo = 0;
+  const fresh = (t) => {
+    const u = usedT.get(t);
+    if (!u) return 1;
+    if (u.ph === phaseNo) return 0.03;
+    return (r - u.r <= 1 ? 0.25 : r - u.r <= 2 ? 0.55 : 1) / (1 + 0.4 * u.n);
+  };
+  const markUsed = (t) => { const u = usedT.get(t) || { n: 0 }; usedT.set(t, { ph: phaseNo, r, n: u.n + 1 }); };
+
   let r = 0, firstPhase = true;
   const pending = [];
   while (!over() && r < 60) {
     r++;
     for (const ph of M.phases(r, alive().length)) {
+      phaseNo++;
       if (over()) break;
       steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
       forceRupture();
@@ -1022,7 +1045,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         const near = MAP && !ph.gather ? pool.filter((p) => p.z === a.z) : pool;
         // Casas en el mapa: la diplomacia y las intrigas sin violencia llegan por cuervo; lo físico, solo en persona.
         const far = (t) => M.houses && MAP && !t.k.length && !t.wound.length && !t.hurt && !t.steal && !t.rel;
-        const crowdMul = (t) => traitMul(a)(t) * (MAP && near.length > 1 && t.n >= 2 ? 4 : 1);
+        const crowdMul = (t) => traitMul(a)(t) * fresh(t) * (MAP && near.length > 1 && t.n >= 2 ? 4 : 1);
         // Necesidad: con mucha sed o hambre y sin provisiones, se va a por quien sí las tiene.
         const dz = desperation(a, near, lethal, ph, dead);
         if (dz) { pool = pool.filter((p) => !dz.includes(p.id)); continue; }
@@ -1035,7 +1058,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
           if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1) * (MAP && near.length > 1 ? 2 : 1)) {
             const bioR = MAP ? MAP.zones[a.z].bio : null;
             const fits = (t) => t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bioR));
-            for (const c of weighted(relPool.filter(fits), traitMul(a))) { act = chooseReq(c, near); if (act) { t = c; break; } }
+            for (const c of weighted(relPool.filter(fits), (x) => traitMul(a)(x) * fresh(x))) { act = chooseReq(c, near); if (act) { t = c; break; } }
           }
           // 2) evento propio del universo
           if (!t) {
@@ -1048,6 +1071,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
             for (const c of cands) { act = pickActors(c, far(c) ? pool : near); if (act) { t = c; break; } }
           }
           if (!t) { pool.shift(); continue; }
+          markUsed(t);
           pool = pool.filter((p) => !act.includes(p));
           // Duelos: si {B} es más fuerte, puede darle la vuelta (salvo que dependa de un objeto de {A}).
           if (act.length === 2 && t.k.length === 1 && t.k[0] === 1 && t.by[0] === 0 && !t.need && !t.same) {

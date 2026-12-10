@@ -219,7 +219,23 @@ const OWN = [
   T("dn",2,"{A} roba la moto de {B} y le deja rodead{B:o} de caminantes.","{A} steals {B}'s motorbike and leaves {B:them} surrounded by walkers.",{k:[1],by:[0],w:0.5,req:(X,a,b)=>W(X,a)&&!X.sameSide(a,b)}),
   T("dn",1,"{A} cae por un agujero en el suelo de {Z}. Abajo hay caminantes.","{A} falls through a hole in the floor in {Z}. There are walkers below.",{k:[0],kind:"eaten",w:0.5,bio:URBAN}),
   T("n",1,"{A} no puede dormir: cada ruido parece un caminante.","{A} can't sleep: every noise sounds like a walker.",{}),
-  T("n",2,"{A} y {B} se dan la mano bajo la manta mientras pasa la horda.","{A} and {B} hold hands under the blanket as the horde passes.",{req:(X,a,b)=>X.avg(a,b)>=20,fx:(X,a,b)=>X.both(a,b,18)})
+  T("n",2,"{A} y {B} se dan la mano bajo la manta mientras pasa la horda.","{A} and {B} hold hands under the blanket as the horde passes.",{req:(X,a,b)=>X.avg(a,b)>=20,fx:(X,a,b)=>X.both(a,b,18)}),
+  // ---- más variedad en el apocalipsis ----
+  T("dn",1,"{A} revisa casa por casa una calle entera de {Z}. Casi todas vacías.","{A} checks a whole street in {Z} house by house. Nearly all empty.",{bio:URBAN}),
+  T("dn",1,"{A} encuentra un diario de alguien que no sobrevivió. Lo lee entero.","{A} finds the diary of someone who didn't make it. Reads it all.",{}),
+  T("dn",1,"{A} afila su cuchillo en el bordillo de una acera.","{A} sharpens {A:their} knife on a curb.",{xp:[0]}),
+  T("dn",1,"{A} encuentra una bici y recorre {Z} en silencio.","{A} finds a bike and rides through {Z} silently.",{bio:[...URBAN,"desert"]}),
+  T("dn",1,"{A} encuentra ropa limpia en una tienda abandonada. Lujo.","{A} finds clean clothes in an abandoned store. Luxury.",{bio:URBAN}),
+  T("dn",1,"{A} oye una música lejana y no sabe si es una trampa.","{A} hears distant music and can't tell if it's a trap.",{}),
+  T("dn",1,"{A} tapia las ventanas de su escondite en {Z}.","{A} boards up the windows of {A:their} hideout in {Z}.",{xp:[0]}),
+  T("dn",1,"{A} cuenta las balas que le quedan. No son muchas.","{A} counts the bullets {A:they} has left. Not many.",{}),
+  T("dn",2,"{A} y {B} se reparten una lata de melocotones como si fuera un banquete.","{A} and {B} share a can of peaches like it's a feast.",{eat:[0,1],fx:(X,a,b)=>X.both(a,b,10)}),
+  T("dn",2,"{A} y {B} se encuentran en {Z} y se apuntan sin disparar. Bajan las armas despacio.","{A} and {B} meet in {Z} and aim at each other without firing. They slowly lower their weapons.",{req:(X,a,b)=>!X.sameSide(a,b)}),
+  T("dn",2,"{A} le enseña a {B} a moverse sin hacer ruido.","{A} teaches {B} to move without making a sound.",{xp:[1],fx:(X,a,b)=>X.add(b,a,10)}),
+  T("dn",2,"{A} sorprende a {B} rebuscando en sus cosas.","{A} catches {B} going through {A:their} things.",{req:(X,a,b)=>!X.partners(a,b),fx:(X,a,b)=>X.add(a,b,-25)}),
+  T("n",1,"{A} sueña con el día del brote y se despierta gritando.","{A} dreams about outbreak day and wakes up screaming.",{}),
+  T("n",1,"{A} vigila la calle desde una ventana. Solo pasan caminantes.","{A} watches the street from a window. Only walkers go by.",{bio:URBAN}),
+  T("n",2,"{A} y {B} juegan a las cartas a la luz de una vela.","{A} and {B} play cards by candlelight.",{fx:(X,a,b)=>X.both(a,b,8)})
 ];
 
 const GLOBALS = [
@@ -279,11 +295,11 @@ export const zombis = {
     flee: L("{A} huye de los caminantes hacia {Z}.", "{A} flees the walkers towards {Z}.")
   },
   autoBase: {
-    solo: L("{A} se atrinchera en {Z} y monta un refugio.", "{A} holes up in {Z} and sets up a shelter."),
-    group: L("{A} y su grupo limpian {Z} y lo convierten en su refugio.", "{A} and {A:their} group clear {Z} and make it their shelter.")
+    solo: [L("{A} se atrinchera en {Z} y monta un refugio.", "{A} holes up in {Z} and sets up a shelter."), L("{A} encuentra en {Z} un sitio que se puede defender y se queda.", "{A} finds a defensible spot in {Z} and stays.")],
+    group: [L("{A} y su grupo limpian {Z} y lo convierten en su refugio.", "{A} and {A:their} group clear {Z} and make it their shelter."), L("{A} y los suyos levantan barricadas en {Z}: ya tienen un hogar.", "{A} and {A:their} people put up barricades in {Z}: now they have a home."), L("El grupo de {A} decide quedarse en {Z} y lo fortifica.", "{A}'s group decides to stay in {Z} and fortifies it.")]
   },
   baseShelter: L("{A} aguanta lo peor tras las vallas del refugio de {Z}.", "{A} rides out the worst behind the shelter fences in {Z}."),
-  baseSafe: L("El peligro ronda {Z}, pero {A} está a salvo en su refugio.", "Danger prowls {Z}, but {A} is safe in {A:their} shelter."),
+  baseSafe: [L("El peligro ronda {Z}, pero {A} está a salvo en su refugio.", "Danger prowls {Z}, but {A} is safe in {A:their} shelter."), L("{A} se encierra en el refugio de {Z} hasta que pasa el peligro.", "{A} locks {A:themselves} in the shelter in {Z} until the danger passes.")],
   surv: {
     stormHurt: L("La gran horda alcanza a {A}, que consigue zafarse malherid{A:o}.", "The great horde catches {A}, who breaks free badly hurt."),
     stormDie: L("La gran horda engulle a {A}.", "The great horde swallows {A}.")
@@ -301,9 +317,9 @@ export const zombis = {
     amputate: L("{A} le amputa el brazo a {B} antes de que la infección se extienda. {B} sobrevive.", "{A} amputates {B}'s arm before the infection spreads. {B} survives."),
     mercyAlive: L("{A} no deja que {B} se convierta. Le da el golpe de gracia con lágrimas en los ojos.", "{A} won't let {B} turn. {A:they} delivers the final blow in tears."),
     turn: L("{A} sucumbe a la mordedura… y se levanta convertid{A:o} en caminante.", "{A} succumbs to the bite… and rises as a walker."),
-    baseHold: L("Los caminantes golpean las vallas del refugio de {A} en {Z}, pero aguantan.", "Walkers pound the fences of {A}'s shelter in {Z}, but they hold."),
+    baseHold: [L("Los caminantes golpean las vallas del refugio de {A} en {Z}, pero aguantan.", "Walkers pound the fences of {A}'s shelter in {Z}, but they hold."), L("{A} remata desde la valla a los caminantes que rodean el refugio de {Z}.", "{A} finishes off the walkers surrounding the shelter in {Z} from behind the fence."), L("Un grupo de caminantes empuja la puerta del refugio de {A}. La barricada resiste.", "A pack of walkers pushes on {A}'s shelter door. The barricade holds.")],
     facesFriend: L("{A} se encuentra con lo que queda de {X} en {Z} y tiene que acabar con ello.", "{A} comes face to face with what's left of {X} in {Z} and has to put it down."),
-    killOne: L("Un caminante sorprende a {A} en {Z}, pero {A} acaba con él.", "A walker surprises {A} in {Z}, but {A} puts it down."),
+    killOne: [L("Un caminante sorprende a {A} en {Z}, pero {A} acaba con él.", "A walker surprises {A} in {Z}, but {A} puts it down."), L("{A} clava el cuchillo en la cabeza de un caminante sin pestañear.", "{A} drives a knife into a walker's head without blinking."), L("Un caminante sale de detrás de un coche; {A} lo derriba de un golpe.", "A walker lurches from behind a car; {A} drops it with one blow."), L("{A} oye el gemido a tiempo y acaba con el caminante antes de que se acerque.", "{A} hears the moan in time and puts the walker down before it gets close.")],
     killMany: L("{A} se abre paso entre varios caminantes en {Z}.", "{A} fights through several walkers in {Z}."),
     saved: L("{A} abate al caminante que estaba a punto de morder a {B}.", "{A} takes down the walker that was about to bite {B}."),
     bitten: L("Un caminante muerde a {A} en {Z}.", "A walker bites {A} in {Z}."),
