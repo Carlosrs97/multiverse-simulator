@@ -489,6 +489,8 @@ function skipPhase() {
 /* ---------- mapa (modo experimental) ---------- */
 // Pequeños dibujos de cada bioma (se repiten por casilla con un poco de azar fijo).
 const BIO_ART = {
+  city: '<rect x="-10" y="-8" width="7" height="18" fill="#3d424d"/><rect x="-2" y="-14" width="8" height="24" fill="#474d59"/><rect x="7" y="-3" width="5" height="13" fill="#3d424d"/><path d="M-8.5 -5h1.5M-6 -5h1.5M-8.5 -1h1.5M-6 -1h1.5M-8.5 3h1.5M-6 3h1.5M0 -11h1.5M3 -11h1.5M0 -7h1.5M3 -7h1.5M0 -3h1.5M3 -3h1.5M0 1h1.5M3 1h1.5M0 5h1.5M3 5h1.5M8.5 0h1.5M8.5 4h1.5" stroke="#e8d27a" stroke-width="1.6" opacity=".7"/>',
+  suburb: '<path d="M-9 1 L-4 -5 L1 1Z" fill="#9b5a46"/><rect x="-8" y="1" width="8" height="7" fill="#c9b79c"/><rect x="-5.5" y="4" width="3" height="4" fill="#5a4636"/><path d="M2 3 L6.5 -2 L11 3Z" fill="#7d4f42"/><rect x="3" y="3" width="7" height="6" fill="#b8a78d"/>',
   forest: '<path d="M0-11 L8 3 H-8Z" fill="#1f5230"/><path d="M0-6 L9 8 H-9Z" fill="#245f37"/><rect x="-1.5" y="8" width="3" height="4" fill="#4b3622"/>',
   meadow: '<path d="M-6 6 Q-5 -2 -3 6 M0 6 Q1 -4 2 6 M5 6 Q6 0 7 6" stroke="#9cc25a" stroke-width="1.6" fill="none"/><circle cx="-2" cy="-1" r="1.6" fill="#ffe27a"/>',
   lake: '<path d="M-6 0 Q-3 -2 0 0 T6 0" stroke="#9fd0f5" stroke-width="1.4" fill="none"/>',

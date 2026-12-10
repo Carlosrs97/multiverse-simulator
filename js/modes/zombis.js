@@ -25,32 +25,39 @@ const Z_ITEMS = {
   poison: { ...ITEMS.poison, es: "Antibióticos", en: "Antibiotics", use: L("Bajan la fiebre; para mordidos, solo retrasan lo inevitable.", "Bring fever down; for the bitten, they only delay the inevitable.") }
 };
 
+// Un mundo sobre todo urbano: ciudad y barrios por todas partes, con algo de campo alrededor.
 const BIOMES = {
+  city:     { c: "#555b68", n: L("Ciudad", "City") },
+  suburb:   { c: "#7d7466", n: L("Barrios", "Suburbs") },
   forest:   { c: "#2f6b3a", n: L("Bosque", "Woods") },
   meadow:   { c: "#6f8f3a", n: L("Granjas", "Farmland") },
   lake:     { c: "#2c6fa6", n: L("Embalse", "Reservoir") },
   swamp:    { c: "#3f5a4a", n: L("Pantano", "Swamp") },
   mountain: { c: "#6d6a73", n: L("Colinas", "Hills") },
-  ruins:    { c: "#7a5c46", n: L("Ciudad", "City") },
+  ruins:    { c: "#7a5c46", n: L("Zona arrasada", "Wasteland") },
   desert:   { c: "#b08a4a", n: L("Carretera", "Highway") },
   caves:    { c: "#45404f", n: L("Túneles", "Tunnels") }
 };
+const WEIGHTS = { city: 5, suburb: 3.5, desert: 1.4, meadow: 1.3, caves: 1, forest: 1, ruins: 0.8, lake: 0.5, mountain: 0.4, swamp: 0.3 };
 const NAMES = {
+  city: [["Centro","Downtown"],["Hospital General","General Hospital"],["Centro Comercial","Shopping Mall"],["Comisaría","Police Station"],["Ayuntamiento","City Hall"],["Estación de Tren","Train Station"],["Rascacielos","High-Rise"],["Hotel Abandonado","Abandoned Hotel"],["Universidad","University"],["Estadio","Stadium"],["Mercado Central","Central Market"],["Biblioteca","Library"],["Edificio de Oficinas","Office Block"],["Aparcamiento","Parking Garage"],["Cuartel de Bomberos","Fire Station"],["Plaza Mayor","Main Square"],["Barrio Chino","Chinatown"],["Puerto","Docks"],["Fábrica","Factory"],["Polígono Industrial","Industrial Park"]],
+  suburb: [["Barrio Residencial","Suburbs"],["Urbanización","Housing Estate"],["Colegio","School"],["Iglesia","Church"],["Supermercado","Supermarket"],["Gasolinera","Gas Station"],["Centro de Salud","Clinic"],["Bloques de Pisos","Apartment Blocks"],["Calle Mayor","Main Street"],["Polideportivo","Sports Center"],["Ferretería","Hardware Store"],["Farmacia","Pharmacy"],["Chalés","Cul-de-sac"],["Parque","Park"]],
   forest: [["Bosque del Norte","North Woods"],["Pinar","Pine Woods"],["Campamento de Verano","Summer Camp"],["Coto de Caza","Hunting Grounds"],["Bosque Quemado","Burnt Woods"],["Arboleda","Grove"]],
   meadow: [["La Granja","The Farm"],["Huertos","Orchards"],["Granero Rojo","Red Barn"],["Rancho","Ranch"],["Campos de Maíz","Cornfields"],["Vivero","Plant Nursery"]],
   lake: [["Embalse","Reservoir"],["Puerto Deportivo","Marina"],["Lago del Campamento","Camp Lake"],["Presa","Dam"],["Muelle","Pier"]],
   swamp: [["Pantano","Swamp"],["Marismas","Marshes"],["Depuradora","Water Plant"],["Ciénaga","Bog"]],
   mountain: [["Colinas","Hills"],["Cantera","Quarry"],["Mirador","Lookout"],["Antena de Radio","Radio Tower"],["Paso de Montaña","Mountain Pass"]],
-  ruins: [["Hospital","Hospital"],["Centro Comercial","Shopping Mall"],["Comisaría","Police Station"],["La Prisión","The Prison"],["Instituto","High School"],["Barrio Residencial","Suburbs"],["Gasolinera","Gas Station"],["Iglesia","Church"],["Supermercado","Supermarket"],["Centro de Control","Control Center"],["Base Militar","Military Base"],["Aeropuerto","Airport"]],
+  ruins: [["La Prisión","The Prison"],["Base Militar","Military Base"],["Aeropuerto","Airport"],["Centro de Control","Control Center"],["Barrio en Llamas","Burning District"],["Zona Cero","Ground Zero"]],
   desert: [["Autopista","Highway"],["Atasco","Traffic Jam"],["Área de Servicio","Rest Stop"],["Vías del Tren","Train Tracks"],["Puente","Bridge"]],
   caves: [["Metro","Subway"],["Alcantarillas","Sewers"],["Túnel","Tunnel"],["Búnker","Bunker"],["Aparcamiento Subterráneo","Underground Parking"]]
 };
 
 // Se reutilizan los eventos del mapa que encajan (sin cosas de la arena ni de la tormenta).
-const BAD = /patrocin|sponsor|vigilante|Gamemaker|tribut|Cornucopia|arena|cámara|camera|tormenta|storm|selfie|paracaídas|parachute|monos mutantes|mutant|aterriza|landing|drop/i;
-const reused = mapa.T.filter((t) => t.ph !== "l" && !BAD.test(t.es + t.en));
+const BAD = /otra partida|another game|patrocin|sponsor|vigilante|Gamemaker|tribut|Cornucopia|arena|cámara|camera|tormenta|storm|selfie|paracaídas|parachute|monos mutantes|mutant|aterriza|landing|drop/i;
+const reused = mapa.T.filter((t) => t.ph !== "l" && !BAD.test(t.es + t.en)).map((t) => (t.bio && t.bio.includes("ruins") ? { ...t, bio: [...t.bio, "city", "suburb"] } : t));
 
 const W = (X, a) => X.walkers(a) > 0;
+const URBAN = ["city", "suburb", "ruins"];
 const OWN = [
   // ---- el brote (primera fase) ----
   T("l",1,"{A} se despierta sol{A:o} en {Z}. Ya no queda nadie normal.","{A} wakes up alone in {Z}. There's no one normal left.",{}),
@@ -114,17 +121,37 @@ const OWN = [
   T("dn",2,"{A} y {B} plantan un huerto en el refugio de {Z}. Empieza a parecer un hogar.","{A} and {B} plant a garden at the shelter in {Z}. It's starting to feel like home.",{req:(X,a,b)=>X.hasBase(a)&&X.sameSide(a,b),get:["food","food"],fx:(X,a,b)=>X.both(a,b,12)}),
   T("dn",1,"La valla del refugio de {Z} cede por el peso de los caminantes. {A} tiene que huir.","The fence at the shelter in {Z} gives way under the walkers' weight. {A} has to flee.",{w:1.5,req:(X,a)=>X.hasBase(a)&&X.walkers(a)>1,fx:(X,a)=>X.razeBase(a,a),kind:"raid"}),
   T("dn",2,"{A} lleva una horda de caminantes hasta el refugio de {B} en {Z}.","{A} leads a horde of walkers to {B}'s shelter in {Z}.",{kind:"raid",w:2,req:(X,a,b)=>X.enemyBase(a,b),fx:(X,a,b)=>{X.razeBase(a,b);X.spawnWalkers(a,4)}}),
-  T("dn",1,"{A} encuentra un supermercado sin saquear en {Z}.","{A} finds an unlooted supermarket in {Z}.",{w:1.2,bio:["ruins"],get:["food","food","water","water"]}),
-  T("dn",1,"{A} vacía el botiquín de una ambulancia abandonada en {Z}.","{A} empties the medical kit of an abandoned ambulance in {Z}.",{bio:["ruins","desert"],get:"medkit"}),
-  T("dn",1,"{A} encuentra la armería de la comisaría intacta.","{A} finds the police station armory intact.",{bio:["ruins"],get:["bow","explosives","shield"],w:0.6}),
+  T("dn",1,"{A} encuentra un supermercado sin saquear en {Z}.","{A} finds an unlooted supermarket in {Z}.",{w:1.2,bio:URBAN,get:["food","food","water","water"]}),
+  T("dn",1,"{A} vacía el botiquín de una ambulancia abandonada en {Z}.","{A} empties the medical kit of an abandoned ambulance in {Z}.",{bio:[...URBAN,"desert"],get:"medkit"}),
+  T("dn",1,"{A} encuentra la armería de la comisaría intacta.","{A} finds the police station armory intact.",{bio:URBAN,get:["bow","explosives","shield"],w:0.6}),
   T("dn",1,"{A} sifona gasolina de un coche abandonado en {Z}.","{A} siphons gas from an abandoned car in {Z}.",{bio:["desert"]}),
-  T("dn",2,"{A} y {B} encuentran un autobús en {Z} y escapan en él de la horda.","{A} and {B} find a bus in {Z} and escape the horde in it.",{bio:["desert","ruins"],side:[[0,1]],fx:(X,a,b)=>X.both(a,b,12)}),
+  T("dn",2,"{A} y {B} encuentran un autobús en {Z} y escapan en él de la horda.","{A} and {B} find a bus in {Z} and escape the horde in it.",{bio:["desert",...URBAN],side:[[0,1]],fx:(X,a,b)=>X.both(a,b,12)}),
   T("dn",1,"{A} recorre los túneles de {Z} a oscuras con la linterna.","{A} makes {A:their} way through the tunnels of {Z} in the dark with the flashlight.",{bio:["caves"],need:"torch",xp:[0]}),
   T("dn",1,"Los túneles de {Z} están llenos de caminantes. {A} no sale.","The tunnels of {Z} are full of walkers. {A} doesn't make it out.",{bio:["caves"],k:[0],w:0.6,kind:"eaten"}),
   T("dn",1,"{A} encuentra un pozo limpio en la granja de {Z}.","{A} finds a clean well at the farm in {Z}.",{bio:["meadow"],get:["water","water"],drink:[0]}),
   T("dn",1,"{A} encuentra un granero lleno de caminantes en {Z} y lo cierra con candado.","{A} finds a barn full of walkers in {Z} and padlocks it shut.",{bio:["meadow"],fx:(X,a)=>X.spawnWalkers(a,2)}),
   T("dn",1,"{A} caza un ciervo en {Z}. Hoy se come caliente.","{A} hunts a deer in {Z}. Hot food tonight.",{bio:["forest"],get:"food",eat:[0]}),
   T("dn",1,"{A} sube a la antena de {Z} y escucha una emisión de radio: hay un refugio seguro.","{A} climbs the tower in {Z} and hears a radio broadcast: there's a safe zone.",{bio:["mountain"],xp:[0]}),
+
+  // ---- la ciudad ----
+  T("dn",1,"{A} sube a la azotea de un edificio de {Z} y retira la escalera.","{A} climbs onto a rooftop in {Z} and pulls up the ladder.",{bio:["city"],xp:[0]}),
+  T("dn",2,"{A} y {B} cruzan de azotea en azotea por encima de los caminantes de {Z}.","{A} and {B} cross from rooftop to rooftop above the walkers of {Z}.",{bio:["city"],side:[[0,1]],fx:(X,a,b)=>X.both(a,b,10)}),
+  T("dn",1,"{A} registra los pisos de {Z} uno por uno. Llena la mochila.","{A} searches the flats in {Z} one by one. The backpack is full.",{bio:URBAN,get:["food","water","medkit"]}),
+  T("dn",1,"{A} abre una puerta en {Z} y una familia entera de caminantes sale a por él.","{A} opens a door in {Z} and a whole family of walkers comes out.",{bio:URBAN,fx:(X,a)=>X.spawnWalkers(a,3)}),
+  T("dn",1,"{A} encuentra el hospital de {Z} y vacía la farmacia.","{A} finds the hospital in {Z} and empties the pharmacy.",{bio:["city"],get:["medkit","medkit","poison"],w:0.8}),
+  T("dn",1,"Los pasillos del hospital de {Z} están llenos de caminantes. {A} no encuentra la salida.","The hospital corridors in {Z} are full of walkers. {A} can't find the way out.",{bio:["city"],k:[0],w:0.5,kind:"eaten"}),
+  T("dn",2,"{A} y {B} se atrincheran en el centro comercial de {Z}: comida, ropa y puertas de cristal.","{A} and {B} barricade themselves in the mall in {Z}: food, clothes and glass doors.",{bio:["city"],kind:"base",req:(X,a,b)=>X.map&&X.sameSide(a,b)&&!X.hasBase(a),get:["food","water"],fx:(X,a,b)=>X.buildBase([a,b])}),
+  T("dn",1,"Las puertas de cristal del centro comercial de {Z} revientan.","The glass doors of the mall in {Z} burst open.",{bio:["city"],req:(X,a)=>X.hasBase(a),fx:(X,a)=>{X.spawnWalkers(a,5);X.razeBase(a,a)},kind:"raid"}),
+  T("dn",1,"{A} arranca un coche en {Z} y atropella a una fila de caminantes.","{A} hotwires a car in {Z} and mows down a line of walkers.",{bio:URBAN,req:W,xp:[0],fx:(X,a)=>X.killWalkers(a,3)}),
+  T("dn",1,"{A} activa sin querer la alarma de un coche en {Z}. Media ciudad acude.","{A} accidentally sets off a car alarm in {Z}. Half the city shows up.",{bio:URBAN,kind:"comic",fx:(X,a)=>X.spawnWalkers(a,4)}),
+  T("dn",1,"{A} se cuela en una tienda de deportes de {Z} y sale armad{A:o} hasta los dientes.","{A} sneaks into a sports store in {Z} and comes out armed to the teeth.",{bio:URBAN,get:["bow","axe","shield"],w:0.7}),
+  T("dn",1,"{A} encuentra un piso con las ventanas tapiadas y la despensa llena en {Z}.","{A} finds a flat with boarded windows and a full pantry in {Z}.",{bio:["suburb"],get:["food","food","water"]}),
+  T("dn",2,"{A} y {B} se esconden en un colegio de {Z}. Mejor no mirar en las aulas.","{A} and {B} hide in a school in {Z}. Better not look in the classrooms.",{bio:["suburb"],fx:(X,a,b)=>X.both(a,b,8)}),
+  T("dn",1,"{A} usa el metro de {Z} para cruzar la ciudad bajo tierra.","{A} uses the subway in {Z} to cross the city underground.",{bio:["caves"],need:"torch"}),
+  T("dn",2,"{A} y {B} ven desde un ático de {Z} cómo una horda inunda la avenida.","{A} and {B} watch from an attic in {Z} as a horde floods the avenue.",{bio:URBAN,fx:(X,a,b)=>X.both(a,b,10)}),
+  T("dn",2,"{A} empuja a {B} por la ventana de un tercer piso en {Z}.","{A} pushes {B} out of a third-floor window in {Z}.",{bio:["city","suburb"],k:[1],by:[0],w:0.7}),
+  T("dn",1,"{A} se queda atrapad{A:o} en un ascensor de {Z}. Los caminantes esperan abajo.","{A} gets stuck in an elevator in {Z}. The walkers wait below.",{bio:["city"],kind:"comic",w:0.6}),
+  T("n",1,"Las luces de {Z} se apagan para siempre. {A} lo ve desde su ventana.","The lights of {Z} go out for good. {A} watches from a window.",{bio:URBAN}),
 
   // ---- momentos humanos ----
   T("n",2,"{A} y {B} hablan de cómo era el mundo antes.","{A} and {B} talk about what the world was like before.",{w:1.5,req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,14)}),
@@ -136,7 +163,7 @@ const OWN = [
   T("dn",1,"{A} intenta hacerse amigo de un caminante sin dientes en {Z}. Lo llama Pepe.","{A} tries to befriend a toothless walker in {Z}. Names it Pete.",{kind:"comic",w:0.6}),
   T("dn",1,"{A} prueba a esconderse en un contenedor. Hay un caminante dentro.","{A} tries hiding in a dumpster. There's a walker inside.",{k:[0],kind:"stupid",w:0.4}),
   T("dn",1,"{A} grita \"¿hay alguien?\" en {Z}. Contestan cuarenta caminantes.","{A} shouts \"anyone there?\" in {Z}. Forty walkers answer.",{kind:"stupid",w:0.5,fx:(X,a)=>X.spawnWalkers(a,4)}),
-  T("dn",1,"{A} intenta saltar de un tejado a otro en {Z}. No llega.","{A} tries to jump from one roof to another in {Z}. Doesn't make it.",{k:[0],kind:"stupid",w:0.4,bio:["ruins"]}),
+  T("dn",1,"{A} intenta saltar de un tejado a otro en {Z}. No llega.","{A} tries to jump from one roof to another in {Z}. Doesn't make it.",{k:[0],kind:"stupid",w:0.4,bio:URBAN}),
 
   // ---- finales sin retorno ----
   T("dn",2,"{A} remata a {B} y quema el cuerpo para que no vuelva.","{A} finishes {B} off and burns the body so it won't come back.",{k:[1],by:[0],noRise:true,w:0.6}),
@@ -169,7 +196,7 @@ export const zombis = {
   pack: ["water", "food", "knife", "medkit", "torch", "bow", "rope", "binoculars"],
   map: true,
   zombies: true,
-  genMap: (n) => genMap(n, NAMES),
+  genMap: (n) => genMap(n, NAMES, { weights: WEIGHTS, first: "city" }),
   biomes: BIOMES,
   globals: GLOBALS,
   teams: true,

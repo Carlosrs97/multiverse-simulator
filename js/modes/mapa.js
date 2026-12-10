@@ -32,12 +32,14 @@ const DEFAULT_NAMES = {
 const BIO_W = { forest: 3, meadow: 2, mountain: 2, lake: 1.2, swamp: 1, ruins: 1.5, desert: 1, caves: 1 };
 
 // Mapa por regiones: semillas de bioma y cada casilla toma la más cercana.
-export function genMap(n, NAMES = DEFAULT_NAMES) {
+export function genMap(n, NAMES = DEFAULT_NAMES, opts = {}) {
+  // opts.weights: peso de cada bioma (cuáles salen y cuánto); opts.first: bioma garantizado.
+  const BW = opts.weights || BIO_W;
   // El tamaño crece con la gente: unos dos o tres jugadores por casilla al empezar.
   const [w, h] = n <= 6 ? [3, 3] : n <= 10 ? [4, 3] : n <= 16 ? [4, 4] : n <= 24 ? [5, 4] : n <= 36 ? [6, 5] : n <= 52 ? [7, 5] : n <= 72 ? [8, 6] : [9, 7];
-  const ids = Object.keys(BIOMES), tot = ids.reduce((s, k) => s + BIO_W[k], 0);
-  const roll = () => { let r = Math.random() * tot; for (const k of ids) { r -= BIO_W[k]; if (r <= 0) return k; } return "forest"; };
-  const seeds = Array.from({ length: Math.max(4, Math.round((w * h) / 2.7)) }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? "lake" : roll() }));
+  const ids = Object.keys(BW).filter((k) => BW[k] > 0), tot = ids.reduce((s, k) => s + BW[k], 0);
+  const roll = () => { let r = Math.random() * tot; for (const k of ids) { r -= BW[k]; if (r <= 0) return k; } return ids[0]; };
+  const seeds = Array.from({ length: Math.max(4, Math.round((w * h) / 2.7)) }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h, b: i === 0 ? opts.first || "lake" : roll() }));
   const cells = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const s = seeds.map((s) => [s, Math.hypot(s.x - x - 0.5, s.y - y - 0.5) + Math.random() * 0.5]).sort((a, b) => a[1] - b[1])[0][0];

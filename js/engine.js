@@ -244,7 +244,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   };
 
   // Probabilidad de encontrar [agua, comida] cada fase según el terreno.
-const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], meadow: [0.4, 0.45], mountain: [0.4, 0.15], desert: [0.1, 0.08], caves: [0.45, 0.15], ruins: [0.3, 0.3] };
+const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], meadow: [0.4, 0.45], mountain: [0.4, 0.15], desert: [0.1, 0.08], caves: [0.45, 0.15], ruins: [0.3, 0.3] };
 // Una muerte deja huella en quien quería a la víctima, sube el nivel de quien mata y debilita su casa.
   function kill(v, killer, ph, ev, dead) {
     const wasAl = v.al;
