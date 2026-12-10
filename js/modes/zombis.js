@@ -1,0 +1,239 @@
+// Apocalipsis Zombi — grupos de supervivientes en un mundo lleno de caminantes.
+// Inspiración libre en las historias de apocalipsis zombi; sin personajes ni nombres de ninguna obra.
+// · Mapa al azar: ciudad, granjas, bosques, túneles, carreteras…
+// · Caminantes en el mapa: deambulan hacia donde hay gente, atacan, muerden y devoran.
+// · Quien muere puede levantarse como caminante en la siguiente fase, salvo que su cadáver quede
+//   destruido (disparo en la cabeza, fuego, explosión) o alguien le dé el golpe de gracia.
+// · Una mordedura acaba transformando a quien la sufre, salvo amputación a tiempo.
+// · El "cierre" del mapa es la gran horda, que avanza desde los bordes.
+// En el texto, {Z} es la zona donde pasa el evento.
+import { T, L } from "../engine.js";
+import { ITEMS } from "./arena.js";
+import { mapa, genMap } from "./mapa.js";
+
+// Los mismos objetos, con nombres de apocalipsis.
+const Z_ITEMS = {
+  ...ITEMS,
+  bow: { ...ITEMS.bow, es: "Ballesta", en: "Crossbow", use: L("Silenciosa: abate caminantes sin atraer a más.", "Silent: takes down walkers without drawing more.") },
+  spear: { ...ITEMS.spear, es: "Machete", en: "Machete", use: L("Para caminantes cuerpo a cuerpo.", "For walkers up close.") },
+  axe: { ...ITEMS.axe, es: "Hacha", en: "Axe", use: L("Abre cráneos y puertas; también sirve para amputar.", "Splits skulls and doors; also used to amputate.") },
+  knife: { ...ITEMS.knife, use: L("Rematar caminantes sin ruido; en un apuro, amputar.", "Finish walkers silently; in a pinch, amputate.") },
+  torch: { ...ITEMS.torch, es: "Linterna", en: "Flashlight", use: L("Moverse de noche y por túneles.", "Move at night and through tunnels.") },
+  shield: { ...ITEMS.shield, es: "Equipo antidisturbios", en: "Riot gear", use: L("Evita una mordedura o un golpe mortal y se rompe.", "Stops one bite or deadly blow, then breaks.") },
+  flare: { ...ITEMS.flare, es: "Bengala", en: "Flare", use: L("Pedir auxilio… o atraer a la horda lejos de ti.", "Call for help… or lure the horde away from you.") },
+  explosives: { ...ITEMS.explosives, es: "Granadas", en: "Grenades", use: L("Despejar hordas enteras y volar bases.", "Clear whole hordes and blow up bases.") },
+  poison: { ...ITEMS.poison, es: "Antibióticos", en: "Antibiotics", use: L("Bajan la fiebre; para mordidos, solo retrasan lo inevitable.", "Bring fever down; for the bitten, they only delay the inevitable.") }
+};
+
+const BIOMES = {
+  forest:   { c: "#2f6b3a", n: L("Bosque", "Woods") },
+  meadow:   { c: "#6f8f3a", n: L("Granjas", "Farmland") },
+  lake:     { c: "#2c6fa6", n: L("Embalse", "Reservoir") },
+  swamp:    { c: "#3f5a4a", n: L("Pantano", "Swamp") },
+  mountain: { c: "#6d6a73", n: L("Colinas", "Hills") },
+  ruins:    { c: "#7a5c46", n: L("Ciudad", "City") },
+  desert:   { c: "#b08a4a", n: L("Carretera", "Highway") },
+  caves:    { c: "#45404f", n: L("Túneles", "Tunnels") }
+};
+const NAMES = {
+  forest: [["Bosque del Norte","North Woods"],["Pinar","Pine Woods"],["Campamento de Verano","Summer Camp"],["Coto de Caza","Hunting Grounds"],["Bosque Quemado","Burnt Woods"],["Arboleda","Grove"]],
+  meadow: [["La Granja","The Farm"],["Huertos","Orchards"],["Granero Rojo","Red Barn"],["Rancho","Ranch"],["Campos de Maíz","Cornfields"],["Vivero","Plant Nursery"]],
+  lake: [["Embalse","Reservoir"],["Puerto Deportivo","Marina"],["Lago del Campamento","Camp Lake"],["Presa","Dam"],["Muelle","Pier"]],
+  swamp: [["Pantano","Swamp"],["Marismas","Marshes"],["Depuradora","Water Plant"],["Ciénaga","Bog"]],
+  mountain: [["Colinas","Hills"],["Cantera","Quarry"],["Mirador","Lookout"],["Antena de Radio","Radio Tower"],["Paso de Montaña","Mountain Pass"]],
+  ruins: [["Hospital","Hospital"],["Centro Comercial","Shopping Mall"],["Comisaría","Police Station"],["La Prisión","The Prison"],["Instituto","High School"],["Barrio Residencial","Suburbs"],["Gasolinera","Gas Station"],["Iglesia","Church"],["Supermercado","Supermarket"],["Centro de Control","Control Center"],["Base Militar","Military Base"],["Aeropuerto","Airport"]],
+  desert: [["Autopista","Highway"],["Atasco","Traffic Jam"],["Área de Servicio","Rest Stop"],["Vías del Tren","Train Tracks"],["Puente","Bridge"]],
+  caves: [["Metro","Subway"],["Alcantarillas","Sewers"],["Túnel","Tunnel"],["Búnker","Bunker"],["Aparcamiento Subterráneo","Underground Parking"]]
+};
+
+// Se reutilizan los eventos del mapa que encajan (sin cosas de la arena ni de la tormenta).
+const BAD = /patrocin|sponsor|vigilante|Gamemaker|tribut|Cornucopia|arena|cámara|camera|tormenta|storm|selfie|paracaídas|parachute|monos mutantes|mutant|aterriza|landing|drop/i;
+const reused = mapa.T.filter((t) => t.ph !== "l" && !BAD.test(t.es + t.en));
+
+const W = (X, a) => X.walkers(a) > 0;
+const OWN = [
+  // ---- el brote (primera fase) ----
+  T("l",1,"{A} se despierta sol{A:o} en {Z}. Ya no queda nadie normal.","{A} wakes up alone in {Z}. There's no one normal left.",{}),
+  T("l",1,"{A} se encierra en {Z} y ve por la ventana cómo cae la ciudad.","{A} locks {A:themselves} in at {Z} and watches the city fall from the window.",{}),
+  T("l",1,"{A} saquea {Z} en los primeros minutos del caos.","{A} loots {Z} in the first minutes of the chaos.",{get:["food","water","knife"]}),
+  T("l",1,"{A} encuentra un arma en la guantera de un coche abandonado en {Z}.","{A} finds a weapon in the glovebox of an abandoned car in {Z}.",{get:"bow"}),
+  T("l",2,"{A} y {B} huyen juntos de {Z} mientras todo arde.","{A} and {B} flee {Z} together as everything burns.",{fx:(X,a,b)=>X.both(a,b,15)}),
+  T("l",2,"{A} saca a {B} de un coche rodeado de caminantes en {Z}.","{A} pulls {B} out of a car surrounded by walkers in {Z}.",{fx:(X,a,b)=>{X.add(b,a,40);X.mem(b,"saved",{b:a})}}),
+  T("l",1,"{A} ve a su vecino levantarse… y morder a otro. Entiende las reglas enseguida.","{A} sees a neighbor get up… and bite someone. {A:they} gets the rules right away.",{xp:[0]}),
+  T("l",1,"{A} no llega a entender lo que pasa en {Z}.","{A} never understands what's happening in {Z}.",{k:[0],w:0.6}),
+  T("l",3,"{A}, {B} y {C} se atrincheran en {Z}.","{A}, {B} and {C} barricade themselves in {Z}.",{side:true,fx:(X,a,b,c)=>{X.both(a,b,10);X.both(a,c,10);X.both(b,c,10)}}),
+  T("l",1,"{A} coge todo lo que puede de la farmacia de {Z}.","{A} grabs everything {A:they} can from the pharmacy in {Z}.",{get:["medkit","poison"]}),
+
+  // ---- caminantes ----
+  T("dn",1,"{A} abate a un caminante en {Z} sin hacer ruido.","{A} takes down a walker in {Z} without a sound.",{w:3,xp:[0],req:W,fx:(X,a)=>X.killWalkers(a,1)}),
+  T("dn",1,"{A} limpia {Z} de caminantes con la ballesta.","{A} clears {Z} of walkers with the crossbow.",{w:3,need:"bow",xp:[0],req:W,fx:(X,a)=>X.killWalkers(a,3)}),
+  T("dn",1,"{A} abre cráneos con el hacha en {Z}. Ya ni le tiembla el pulso.","{A} splits skulls with the axe in {Z}. {A:their} hand doesn't even shake anymore.",{w:2,need:"axe",xp:[0],req:W,fx:(X,a)=>X.killWalkers(a,2)}),
+  T("dn",2,"{A} y {B} se cubren las espaldas y despejan {Z}.","{A} and {B} cover each other's backs and clear {Z}.",{w:3,side:[[0,1]],xp:[0,1],req:W,fx:(X,a,b)=>{X.killWalkers(a,4);X.both(a,b,10)}}),
+  T("dn",1,"{A} se embadurna de sangre de caminante y cruza {Z} entre ellos sin que le noten.","{A} smears {A:themselves} with walker guts and crosses {Z} among them unnoticed.",{w:1.5,xp:[0],req:W}),
+  T("dn",2,"{A} y {B} se untan de tripas de caminante para cruzar la horda de {Z}. Funciona.","{A} and {B} cover themselves in walker guts to cross the horde in {Z}. It works.",{w:1.2,req:W,fx:(X,a,b)=>X.both(a,b,12)}),
+  T("dn",1,"{A} se queda sin balas en {Z} y tiene que correr.","{A} runs out of ammo in {Z} and has to run.",{req:W}),
+  T("dn",1,"Un caminante atrapa a {A} en {Z}. Le muerde en el brazo.","A walker grabs {A} in {Z}. It bites {A:their} arm.",{w:2,req:(X,a)=>W(X,a)&&!X.bitten(a),fx:(X,a)=>X.bite(a),wound:[0],kind:"bite"}),
+  T("dn",2,"{A} se interpone y el caminante muerde a {A} en lugar de a {B}.","{A} steps in and the walker bites {A} instead of {B}.",{w:1,req:(X,a,b)=>W(X,a)&&!X.bitten(a)&&X.avg(a,b)>=30,fx:(X,a,b)=>{X.bite(a);X.add(b,a,50);X.mem(b,"saved",{b:a})},kind:"bite"}),
+  T("dn",1,"Los caminantes de {Z} rodean a {A}. No hay salida.","The walkers in {Z} surround {A}. There's no way out.",{w:1.5,k:[0],req:W,kind:"eaten"}),
+  T("dn",2,"{A} empuja a {B} hacia los caminantes de {Z} para escapar.","{A} shoves {B} toward the walkers in {Z} to escape.",{w:1.2,k:[1],by:[0],req:(X,a,b)=>W(X,a)&&!X.sameSide(a,b),kind:"betray"}),
+  T("dn",2,"{A} usa a {B} de cebo para los caminantes de {Z}.","{A} uses {B} as bait for the walkers in {Z}.",{w:0.8,k:[1],by:[0],req:(X,a,b)=>W(X,a)&&!X.sameSide(a,b)}),
+  T("dn",1,"{A} encuentra a un caminante atrapado bajo un coche en {Z} y le deja ahí.","{A} finds a walker pinned under a car in {Z} and leaves it there.",{}),
+  T("dn",1,"{A} atrae a los caminantes de {Z} con una bengala lejos de su grupo.","{A} lures the walkers in {Z} away from the group with a flare.",{need:"flare",use:true,req:W,xp:[0],fx:(X,a)=>X.killWalkers(a,4)}),
+  T("dn",1,"{A} vuela con una granada a todo un grupo de caminantes en {Z}.","{A} blows up a whole pack of walkers in {Z} with a grenade.",{need:"explosives",use:true,req:W,xp:[0],fx:(X,a)=>X.killWalkers(a,6)}),
+  T("dn",1,"El ruido de {A} atrae a más caminantes a {Z}.","{A}'s noise draws more walkers to {Z}.",{w:1.5,fx:(X,a)=>X.spawnWalkers(a,2)}),
+  T("dn",1,"{A} oye gemidos al otro lado de la puerta en {Z}. No la abre.","{A} hears moaning behind the door in {Z}. {A:they} doesn't open it.",{}),
+  T("dn",2,"{A} y {B} encuentran una tienda marcada con \"NO ABRIR. MUERTOS DENTRO\". La abren.","{A} and {B} find a store marked \"DON'T OPEN. DEAD INSIDE\". They open it.",{w:0.8,fx:(X,a)=>X.spawnWalkers(a,3)}),
+  T("dn",2,"{A} y {B} encuentran una tienda marcada con \"NO ABRIR. MUERTOS DENTRO\". Solo sale {A}.","{A} and {B} find a store marked \"DON'T OPEN. DEAD INSIDE\". Only {A} comes out.",{w:0.5,k:[1]}),
+  T("n",1,"Un caminante se cuela en el campamento de {A} mientras duerme. Se despierta a tiempo.","A walker gets into {A}'s camp while {A:they} sleeps. {A:they} wakes up in time.",{fx:(X,a)=>X.killWalkers(a,1)}),
+  T("n",1,"Un caminante se cuela en el campamento de {A} mientras duerme.","A walker gets into {A}'s camp while {A:they} sleeps.",{k:[0],w:0.7,kind:"eaten"}),
+  T("n",2,"{A} hace guardia toda la noche en {Z} para que {B} pueda dormir.","{A} keeps watch all night in {Z} so {B} can sleep.",{side:[[0,1]],fx:(X,a,b)=>X.add(b,a,15)}),
+
+  // ---- mordidos ----
+  T("dn",2,"{A} descubre que {B} esconde una mordedura.","{A} finds out {B} is hiding a bite.",{w:4,req:(X,a,b)=>X.bitten(b),fx:(X,a,b)=>X.add(a,b,-10)}),
+  T("dn",2,"{B} le pide a {A} que no deje que se convierta.","{B} asks {A} not to let {B:them} turn.",{w:4,req:(X,a,b)=>X.bitten(b)&&X.avg(a,b)>=20,fx:(X,a,b)=>X.both(a,b,15)}),
+  T("dn",1,"{A} mira la mordedura de su brazo y se aleja del grupo para no ponerlos en peligro.","{A} looks at the bite on {A:their} arm and walks away from the group so as not to endanger them.",{w:3,req:(X,a)=>X.bitten(a)}),
+  T("dn",1,"{A} intenta bajar la fiebre de la mordedura con antibióticos. No funciona.","{A} tries to bring down the bite fever with antibiotics. It doesn't work.",{w:2,need:"poison",use:true,req:(X,a)=>X.bitten(a)}),
+
+  // ---- supervivientes contra supervivientes ----
+  T("dn",2,"{A} y {B} se encuentran en {Z} con las armas en alto. Al final se dan la mano.","{A} and {B} meet in {Z}, weapons raised. In the end they shake hands.",{w:1.5,req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.both(a,b,15)}),
+  T("dn",2,"{A} le pregunta a {B} las tres preguntas: cuántos caminantes ha matado, cuántas personas y por qué.","{A} asks {B} the three questions: how many walkers, how many people, and why.",{w:1.5,req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(a,b,10)}),
+  T("dn",2,"{A} roba el coche de {B} en {Z} y le deja a pie.","{A} steals {B}'s car in {Z} and leaves {B:them} on foot.",{req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-40)}),
+  T("dn",2,"{A} exige a {B} la mitad de sus suministros \"por protección\".","{A} demands half of {B}'s supplies \"for protection\".",{req:(X,a,b)=>!X.sameSide(a,b)&&b.inv.length>1,fx:(X,a,b)=>{for(const it of b.inv.slice(0,2))X.take(b,a,it);X.add(b,a,-45)}}),
+  T("dn",2,"{A} pone una señal en {Z} prometiendo refugio. Es una trampa, y {B} cae en ella.","{A} puts up a sign in {Z} promising sanctuary. It's a trap, and {B} falls for it.",{k:[1],by:[0],req:(X,a,b)=>!X.sameSide(a,b)}),
+  T("dn",2,"{A} dispara a {B} en la cabeza antes de que pueda reaccionar.","{A} shoots {B} in the head before {B:they} can react.",{k:[1],by:[0],noRise:true}),
+  T("dn",2,"{A} mata a {B} con el bate y se asegura de que no vuelva a levantarse.","{A} kills {B} with a bat and makes sure {B:they} won't get back up.",{k:[1],by:[0],noRise:true,w:0.8}),
+  T("dn",2,"{A} hiere a {B} y le deja atad{B:o} en {Z}. Los caminantes harán el resto.","{A} wounds {B} and leaves {B:them} tied up in {Z}. The walkers will do the rest.",{k:[1],by:[0],w:0.7}),
+  T("dn",3,"{A} y {B} emboscan a {C} en la carretera.","{A} and {B} ambush {C} on the road.",{k:[2],by:[0,1],side:[[0,1]],bio:["desert"]}),
+  T("dn",2,"{A} reta a {B} a una pelea a muerte en {Z} delante de todos.","{A} challenges {B} to a fight to the death in {Z} in front of everyone.",{k:[1],by:[0],req:(X,a,b)=>X.crowd(a)>=3}),
+  T("dn",1,"{A} se proclama líder de {Z} y pone sus normas.","{A} declares {A:themselves} leader of {Z} and sets the rules.",{xp:[0],req:(X,a)=>X.crowd(a)>=2}),
+  T("dn",2,"{A} castiga a {B} delante del resto para que nadie más le desobedezca.","{A} punishes {B} in front of the others so no one else disobeys.",{wound:[1],hurt:true,req:(X,a,b)=>X.crowd(a)>=3,fx:(X,a,b)=>X.add(b,a,-50)}),
+
+  // ---- comunidades, bases y suministros ----
+  T("dn",2,"{A} y {B} limpian {Z} de caminantes y deciden quedarse: es un buen sitio.","{A} and {B} clear {Z} of walkers and decide to stay: it's a good place.",{kind:"base",w:2,req:(X,a,b)=>X.map&&X.sameSide(a,b)&&!X.hasBase(a),fx:(X,a,b)=>{X.killWalkers(a,5);X.buildBase([a,b])}}),
+  T("dn",1,"{A} levanta una valla alrededor de su refugio en {Z}.","{A} puts up a fence around {A:their} shelter in {Z}.",{w:2,xp:[0],req:(X,a)=>X.hasBase(a)}),
+  T("dn",2,"{A} y {B} plantan un huerto en el refugio de {Z}. Empieza a parecer un hogar.","{A} and {B} plant a garden at the shelter in {Z}. It's starting to feel like home.",{req:(X,a,b)=>X.hasBase(a)&&X.sameSide(a,b),get:["food","food"],fx:(X,a,b)=>X.both(a,b,12)}),
+  T("dn",1,"La valla del refugio de {Z} cede por el peso de los caminantes. {A} tiene que huir.","The fence at the shelter in {Z} gives way under the walkers' weight. {A} has to flee.",{w:1.5,req:(X,a)=>X.hasBase(a)&&X.walkers(a)>1,fx:(X,a)=>X.razeBase(a,a),kind:"raid"}),
+  T("dn",2,"{A} lleva una horda de caminantes hasta el refugio de {B} en {Z}.","{A} leads a horde of walkers to {B}'s shelter in {Z}.",{kind:"raid",w:2,req:(X,a,b)=>X.enemyBase(a,b),fx:(X,a,b)=>{X.razeBase(a,b);X.spawnWalkers(a,4)}}),
+  T("dn",1,"{A} encuentra un supermercado sin saquear en {Z}.","{A} finds an unlooted supermarket in {Z}.",{w:1.2,bio:["ruins"],get:["food","food","water","water"]}),
+  T("dn",1,"{A} vacía el botiquín de una ambulancia abandonada en {Z}.","{A} empties the medical kit of an abandoned ambulance in {Z}.",{bio:["ruins","desert"],get:"medkit"}),
+  T("dn",1,"{A} encuentra la armería de la comisaría intacta.","{A} finds the police station armory intact.",{bio:["ruins"],get:["bow","explosives","shield"],w:0.6}),
+  T("dn",1,"{A} sifona gasolina de un coche abandonado en {Z}.","{A} siphons gas from an abandoned car in {Z}.",{bio:["desert"]}),
+  T("dn",2,"{A} y {B} encuentran un autobús en {Z} y escapan en él de la horda.","{A} and {B} find a bus in {Z} and escape the horde in it.",{bio:["desert","ruins"],side:[[0,1]],fx:(X,a,b)=>X.both(a,b,12)}),
+  T("dn",1,"{A} recorre los túneles de {Z} a oscuras con la linterna.","{A} makes {A:their} way through the tunnels of {Z} in the dark with the flashlight.",{bio:["caves"],need:"torch",xp:[0]}),
+  T("dn",1,"Los túneles de {Z} están llenos de caminantes. {A} no sale.","The tunnels of {Z} are full of walkers. {A} doesn't make it out.",{bio:["caves"],k:[0],w:0.6,kind:"eaten"}),
+  T("dn",1,"{A} encuentra un pozo limpio en la granja de {Z}.","{A} finds a clean well at the farm in {Z}.",{bio:["meadow"],get:["water","water"],drink:[0]}),
+  T("dn",1,"{A} encuentra un granero lleno de caminantes en {Z} y lo cierra con candado.","{A} finds a barn full of walkers in {Z} and padlocks it shut.",{bio:["meadow"],fx:(X,a)=>X.spawnWalkers(a,2)}),
+  T("dn",1,"{A} caza un ciervo en {Z}. Hoy se come caliente.","{A} hunts a deer in {Z}. Hot food tonight.",{bio:["forest"],get:"food",eat:[0]}),
+  T("dn",1,"{A} sube a la antena de {Z} y escucha una emisión de radio: hay un refugio seguro.","{A} climbs the tower in {Z} and hears a radio broadcast: there's a safe zone.",{bio:["mountain"],xp:[0]}),
+
+  // ---- momentos humanos ----
+  T("n",2,"{A} y {B} hablan de cómo era el mundo antes.","{A} and {B} talk about what the world was like before.",{w:1.5,req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,14)}),
+  T("n",1,"{A} escribe en un cuaderno los nombres de todos los que ha perdido.","{A} writes the names of everyone {A:they}'s lost in a notebook.",{}),
+  T("dn",1,"{A} encuentra un disco de música en {Z} y lo escucha a escondidas.","{A} finds a music record in {Z} and listens to it in secret.",{kind:"comic"}),
+  T("dn",2,"{A} enseña a {B} a matar caminantes sin malgastar fuerzas.","{A} teaches {B} how to kill walkers without wasting energy.",{xp:[1],req:(X,a,b)=>X.avg(a,b)>10,fx:(X,a,b)=>X.add(b,a,12)}),
+  T("dn",1,"{A} se niega a matar a un caminante que lleva un uniforme de colegio.","{A} can't bring {A:themselves} to kill a walker wearing a school uniform.",{}),
+  T("dn",1,"{A} intenta \"curar\" a un caminante encerrándolo. No sale bien.","{A} tries to \"cure\" a walker by locking it up. It doesn't go well.",{wound:[0],kind:"comic"}),
+  T("dn",1,"{A} intenta hacerse amigo de un caminante sin dientes en {Z}. Lo llama Pepe.","{A} tries to befriend a toothless walker in {Z}. Names it Pete.",{kind:"comic",w:0.6}),
+  T("dn",1,"{A} prueba a esconderse en un contenedor. Hay un caminante dentro.","{A} tries hiding in a dumpster. There's a walker inside.",{k:[0],kind:"stupid",w:0.4}),
+  T("dn",1,"{A} grita \"¿hay alguien?\" en {Z}. Contestan cuarenta caminantes.","{A} shouts \"anyone there?\" in {Z}. Forty walkers answer.",{kind:"stupid",w:0.5,fx:(X,a)=>X.spawnWalkers(a,4)}),
+  T("dn",1,"{A} intenta saltar de un tejado a otro en {Z}. No llega.","{A} tries to jump from one roof to another in {Z}. Doesn't make it.",{k:[0],kind:"stupid",w:0.4,bio:["ruins"]}),
+
+  // ---- finales sin retorno ----
+  T("dn",2,"{A} remata a {B} y quema el cuerpo para que no vuelva.","{A} finishes {B} off and burns the body so it won't come back.",{k:[1],by:[0],noRise:true,w:0.6}),
+  T("dn",1,"{A} cae en {Z} y nadie llega a tiempo de darle el golpe de gracia.","{A} falls in {Z} and no one gets there in time to finish the job.",{k:[0],w:0.6})
+];
+
+const GLOBALS = [
+  { id: "herd", w: 1.6, needPeople: true, t: L("Una manada enorme de caminantes atraviesa {Z}.", "A huge herd of walkers moves through {Z}."),
+    fx: ({ here, kill, safe, spawnW, z }) => { spawnW(z, 6); here.forEach((p) => { if (!safe(p) && Math.random() < 0.3) kill(p); else if (!safe(p) && Math.random() < 0.4) p.wounds = Math.min(3, p.wounds + 1); }); } },
+  { id: "fire", w: 0.9, needPeople: true, t: L("Un incendio arrasa {Z}: arden caminantes y refugios.", "A fire sweeps through {Z}: walkers and shelters burn."),
+    fx: ({ here, safe, clearW, z, bases, raze }) => { clearW(z, 1); bases.filter((b) => b.alive && b.z === z && Math.random() < 0.5).forEach(raze); here.forEach((p) => { if (!safe(p) && Math.random() < 0.45) p.wounds = Math.min(3, p.wounds + 1); }); } },
+  { id: "bomb", w: 0.6, t: L("Un avión militar bombardea {Z}.", "A military plane bombs {Z}."),
+    fx: ({ here, kill, safe, clearW, z, bases, raze }) => { clearW(z, 1); bases.filter((b) => b.alive && b.z === z).forEach(raze); here.forEach((p) => { if (!safe(p) && Math.random() < 0.5) kill(p); }); } },
+  { id: "heli", w: 1.2, t: L("Un helicóptero deja caer suministros en {Z} y se marcha.", "A helicopter drops supplies in {Z} and flies off."),
+    fx: ({ here, give, pick }) => here.forEach((p) => give(p, pick(["medkit", "food", "water", "bow", "axe", "shield", "explosives", "torch"]))) },
+  { id: "radio", w: 0.8, all: true, t: L("Una emisión de radio anuncia una zona segura… que nadie sabe si existe.", "A radio broadcast announces a safe zone… that no one knows is real."),
+    fx: ({ all }) => all.forEach((p) => { p.mood = Math.min(90, p.mood + 8); }) },
+  { id: "rain", w: 0.9, all: true, t: L("Una tormenta de lluvia llena todos los depósitos de agua.", "A rainstorm fills every water tank."),
+    fx: ({ all }) => all.forEach((p) => { p.thirst = 0; }) },
+  { id: "night", w: 0.8, needPeople: true, t: L("Noche sin luna en {Z}: los caminantes salen de todas partes.", "Moonless night in {Z}: walkers come out of everywhere."),
+    fx: ({ here, safe, spawnW, z }) => { spawnW(z, 4); here.forEach((p) => { if (!safe(p) && Math.random() < 0.35) p.wounds = Math.min(3, p.wounds + 1); }); } },
+  { id: "surge", w: 0.8, all: true, t: L("La gran horda avanza más rápido de lo previsto.", "The great horde advances faster than expected."),
+    fx: ({ storm }) => { storm.r = Math.max(70, storm.r - storm.r0 * 0.1); } }
+];
+
+export const zombis = {
+  id: "zombis",
+  T: [...reused, ...OWN],
+  items: Z_ITEMS,
+  pack: ["water", "food", "knife", "medkit", "torch", "bow", "rope", "binoculars"],
+  map: true,
+  zombies: true,
+  genMap: (n) => genMap(n, NAMES),
+  biomes: BIOMES,
+  globals: GLOBALS,
+  teams: true,
+  survival: true,
+  minGroups: 2,
+  ramp: 0.03,
+  sizes: [1, 2, 3, 4, 5],
+  defSize: 3,
+  color: "#7fbf4a",
+  name: L("Apocalipsis Zombi", "Zombie Apocalypse"),
+  desc: L("Grupos de supervivientes en un mundo de caminantes. Quien muere puede levantarse; una mordedura acaba contigo si nadie amputa a tiempo.", "Survivor groups in a world of walkers. The dead may rise; a bite will finish you unless someone amputates in time."),
+  sizeLabel: L("Por grupo", "Per group"),
+  groupName: (g) => L(`Grupo ${g + 1}`, `Group ${g + 1}`),
+  phases(r) {
+    if (r === 1) return [
+      { id: "l", l: 0.08, t: L("El brote", "The Outbreak") },
+      { id: "n", l: 0.1, t: L("Noche 1", "Night 1"), recap: true }
+    ];
+    return [
+      { id: "d", l: 0.18, t: L(`Día ${r}`, `Day ${r}`) },
+      { id: "n", l: 0.15, t: L(`Noche ${r}`, `Night ${r}`), recap: true }
+    ];
+  },
+  travelText: {
+    solo: L("{A} se mueve con cuidado hasta {Z}.", "{A} carefully makes {A:their} way to {Z}."),
+    group: L("{A} y su grupo se trasladan a {Z}.", "{A} and {A:their} group move to {Z}."),
+    flee: L("{A} huye de la gran horda hacia {Z}.", "{A} flees the great horde towards {Z}.")
+  },
+  autoBase: {
+    solo: L("{A} se atrinchera en {Z} y monta un refugio.", "{A} holes up in {Z} and sets up a shelter."),
+    group: L("{A} y su grupo limpian {Z} y lo convierten en su refugio.", "{A} and {A:their} group clear {Z} and make it their shelter.")
+  },
+  baseShelter: L("{A} aguanta lo peor tras las vallas del refugio de {Z}.", "{A} rides out the worst behind the shelter fences in {Z}."),
+  baseSafe: L("El peligro ronda {Z}, pero {A} está a salvo en su refugio.", "Danger prowls {Z}, but {A} is safe in {A:their} shelter."),
+  surv: {
+    stormHurt: L("La gran horda alcanza a {A}, que consigue zafarse malherid{A:o}.", "The great horde catches {A}, who breaks free badly hurt."),
+    stormDie: L("La gran horda engulle a {A}.", "The great horde swallows {A}.")
+  },
+  storm: {
+    lbl: L("La gran horda", "The great horde"),
+    inStorm: L("bajo la horda", "under the horde"),
+    brief: (n) => (n <= 1 ? L("La gran horda lo cubre casi todo: queda un solo sitio sin caminantes.", "The great horde covers almost everything: a single place is free of walkers.") : L(`La gran horda avanza: quedan ${n} zonas sin ella.`, `The great horde advances: ${n} zones are still clear of it.`))
+  },
+  zText: {
+    rise: L("El cadáver de {X} se levanta en {Z}: un caminante más.", "{X}'s body rises in {Z}: one more walker."),
+    riseSeen: L("{A} ve cómo el cadáver de {X} se levanta en {Z}. Ya no es {X}.", "{A} watches {X}'s body rise in {Z}. It's not {X} anymore."),
+    mercy: L("{A} le da el golpe de gracia al cadáver de {X} para que no se levante.", "{A} puts {X}'s body down so it won't rise."),
+    fever: L("A {A} le sube la fiebre. La mordedura se ha puesto negra.", "{A}'s fever is rising. The bite has turned black."),
+    amputate: L("{A} le amputa el brazo a {B} antes de que la infección se extienda. {B} sobrevive.", "{A} amputates {B}'s arm before the infection spreads. {B} survives."),
+    mercyAlive: L("{A} no deja que {B} se convierta. Le da el golpe de gracia con lágrimas en los ojos.", "{A} won't let {B} turn. {A:they} delivers the final blow in tears."),
+    turn: L("{A} sucumbe a la mordedura… y se levanta convertid{A:o} en caminante.", "{A} succumbs to the bite… and rises as a walker."),
+    baseHold: L("Los caminantes golpean las vallas del refugio de {A} en {Z}, pero aguantan.", "Walkers pound the fences of {A}'s shelter in {Z}, but they hold."),
+    facesFriend: L("{A} se encuentra con lo que queda de {X} en {Z} y tiene que acabar con ello.", "{A} comes face to face with what's left of {X} in {Z} and has to put it down."),
+    killOne: L("Un caminante sorprende a {A} en {Z}, pero {A} acaba con él.", "A walker surprises {A} in {Z}, but {A} puts it down."),
+    killMany: L("{A} se abre paso entre varios caminantes en {Z}.", "{A} fights through several walkers in {Z}."),
+    saved: L("{A} abate al caminante que estaba a punto de morder a {B}.", "{A} takes down the walker that was about to bite {B}."),
+    bitten: L("Un caminante muerde a {A} en {Z}.", "A walker bites {A} in {Z}."),
+    eaten: L("Los caminantes de {Z} devoran a {A}.", "The walkers in {Z} devour {A}.")
+  },
+  ruptureText: L("Sin nadie más ahí fuera, {A} rompe el trato entre {hA} y {hB}.", "With no one else left out there, {A} breaks the deal between {hA} and {hB}."),
+  recap: L("Los que no volverán", "Those who won't come back"),
+  win: L("{A} sobrevive al apocalipsis", "{A} survives the apocalypse"),
+  winSub: L("Último ser humano en pie.", "The last human standing."),
+  winTeam: L("{hA} sobrevive al apocalipsis", "{hA} survives the apocalypse"),
+  winTeamSub: L("{A} ha mantenido al grupo con vida.", "{A} kept the group alive."),
+  deathSfx: "cannon"
+};

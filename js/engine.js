@@ -16,7 +16,9 @@ export const T = (ph, n, es, en, o = {}) => ({
   al: o.al || null, ally: !!o.ally, same: !!o.same, diff: !!o.diff, steal: !!o.steal, hurt: !!o.hurt,
   xp: o.xp || [], w: o.w || 1,
   // coherencia: side = pares de actores que deben ser del mismo bando (o true = todos)
-  side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null
+  side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null,
+  // apocalipsis zombi: el cadáver queda destruido y no se levantará
+  noRise: !!o.noRise
 });
 
 export const DEFAULT_CFG = { map: true, mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
@@ -50,7 +52,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const TEAMS = !!M.houses || (!!M.teams && size > 1);
   const H = Array.from({ length: nG }, () => ({ army: 30 + ri(41), wealth: 30 + ri(41), diplo: 30 + ri(41) }));
   const HS = new Map(); // "g1-g2" → "war" | "ally"
-  if (M.houses) for (let a = 0; a < nG; a++) for (let b = a + 1; b < nG; b++) { const r = Math.random(); if (r < 0.2) HS.set(pk(a, b), "war"); else if (r < 0.3) HS.set(pk(a, b), "ally"); }
+  // Las casas empiezan en paz: las guerras y alianzas surgen durante la partida.
 
   // ---- mapa (modo experimental) ----
   // Zonas con bioma, tormenta que se cierra y bases. Solo interactúa quien está en la misma zona.
@@ -59,6 +61,10 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let storm = null;
   const bases = [];
+  // Apocalipsis zombi: caminantes en el mapa (los nuevos y los que fueron participantes).
+  const walkers = [];
+  let nextW = 0;
+  const wHere = (z) => walkers.filter((w) => w.alive && w.z === z);
   let nextBase = 0;
   if (MAP) {
     const c = zc(ri(MAP.zones.length));
@@ -173,10 +179,10 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     return out;
   };
   const snap = () => ({
-    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood)]),
+    p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
-    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
+    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), w: walkers.filter((w) => w.alive).map((w) => [w.z, w.of == null ? -1 : w.of]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
     hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
   });
   const allied = (a, b) => a.al != null && a.al === b.al;
@@ -191,6 +197,12 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const baseHere = (p) => MAP && bases.find((b) => b.alive && b.z === p.z && baseOwner(b, p));
   const enemyBaseHere = (a, b) => MAP && bases.find((x) => x.alive && x.z === a.z && baseOwner(x, b) && !baseOwner(x, a));
   Object.assign(X, {
+    // Caminantes en la zona de p; abatir caminantes; morder.
+    walkers: (p) => (MAP ? wHere(p.z).length : 0),
+    killWalkers: (p, n = 1) => { let c = 0; for (const w of walkers) if (w.alive && w.z === p.z && c < n) { w.alive = false; c++; } if (cur && c) cur.wk = (cur.wk || 0) + c; },
+    spawnWalkers: (p, n = 1) => { for (let i = 0; i < n; i++) walkers.push({ id: nextW++, z: p.z, of: null, alive: true }); },
+    bite: (p) => { if (!p.bitten) { p.bitten = 1; if (cur) (cur.bite = cur.bite || []).push(p.id); } },
+    bitten: (p) => !!p.bitten,
     map: !!MAP, zone: (p) => p.z, bio: (p) => (MAP ? MAP.zones[p.z].bio : null),
     hasBase: (p) => !!baseHere(p), enemyBase: (a, b) => !!enemyBaseHere(a, b),
     orphanBase: (p) => MAP && bases.some((b) => b.alive && b.z === p.z && !b.members.some((id) => P[id].alive)),
@@ -237,7 +249,8 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
   function kill(v, killer, ph, ev, dead) {
     const wasAl = v.al;
     leave(v); v.al = wasAl; // se recuerda su alianza un momento para quien la llore
-    v.alive = false; v.fell = ph.t;
+    v.alive = false; v.fell = ph.t; v.deathZ = v.z;
+    if (M.zombies) v.rise = !(ev && ev.noRise) && Math.random() < (ev && ev.byWalker ? 0.95 : 0.6);
     ev.k.push(v.id); dead.push(v.id); order.push(v.id);
     if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); if (has(killer, "aggressive")) moodBy(killer, 6); }
     v.inv = [];
@@ -571,7 +584,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
     // Quien está en su base (y la base sigue en pie) casi siempre se libra de lo peor.
     const saved = [], w0 = new Map(alive().map((p) => [p, p.wounds]));
     const safe = (p) => { const b = baseHere(p); if (b && Math.random() < 0.85) { if (!saved.includes(p)) saved.push(p); return true; } return false; };
-    g.fx({ X, z, here, all: alive(), safe, kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
+    g.fx({ X, z, here, all: alive(), safe, spawnW: (zz, n) => { for (let i = 0; i < n; i++) walkers.push({ id: nextW++, z: zz, of: null, alive: true }); }, clearW: (zz, share = 1) => { let c = 0; for (const w of wHere(zz)) if (Math.random() < share) { w.alive = false; c++; } ev.wk = c; }, kill: (v) => { if (alive().length > 1 && !over()) kill(v, null, ph, ev, dead); }, storm, bases, raze: (b) => { b.alive = false; ev.base = ["down", b.id]; }, give, pick });
     // Se deja claro a quién le ha pasado qué: quién muere, quién sale herido y quién se salva en su base.
     const hurt = [...w0].filter(([p, w]) => p.alive && p.wounds > w).map(([p]) => p.id);
     const ok = saved.filter((p) => p.alive).map((p) => p.id);
@@ -579,6 +592,104 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
     ev.ids = [...new Set([...ev.k, ...hurt, ...ok, ...ev.ids])].slice(0, 8);
     steps.push({ type: "ev", ev, left: alive().length, s: snap() });
     cur = null;
+  }
+
+  // ---- política entre casas ----
+  // Empiezan en paz; cada estación puede estallar una guerra o firmarse un pacto.
+  function houseDiplomacy(ph) {
+    if (!M.houses || !M.warText || ph.gather) return;
+    const hs = [...new Set(alive().map((p) => p.g))];
+    if (hs.length < 2) return;
+    const lead = (g) => alive().filter((p) => p.g === g).sort((a, b) => b.lv - a.lv)[0];
+    const pairs = [];
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) if (!HS.get(pk(hs[i], hs[j]))) pairs.push([hs[i], hs[j]]);
+    const wars = [...HS.values()].filter((v) => v === "war").length;
+    const push = (a, b, text, kind) => { const ev = cur = base([a, b], text); ev.kind = kind; if (MAP) ev.z = a.z; X.setHs(a, b, kind === "war" ? "war" : "ally"); steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; };
+    if (pairs.length && Math.random() < (wars === 0 ? 0.6 : wars < hs.length / 2 ? 0.3 : 0.1)) {
+      // La guerra estalla antes entre casas que se llevan mal o donde una es mucho más fuerte.
+      const sc = ([g1, g2]) => { const a = lead(g1), b = lead(g2); return 1 + Math.max(0, -X.avg(a, b)) / 20 + Math.abs(H[g1].army - H[g2].army) / 30; };
+      const [g1, g2] = weighted(pairs, sc)[0];
+      const [a, b] = H[g1].army >= H[g2].army ? [lead(g1), lead(g2)] : [lead(g2), lead(g1)];
+      push(a, b, pick(M.warText), "war");
+    } else if (pairs.length && hs.length > 2 && Math.random() < 0.2) {
+      const [g1, g2] = pick(pairs);
+      push(lead(g1), lead(g2), pick(M.allyText), "ally");
+    }
+  }
+
+  // ---- apocalipsis zombi ----
+  // · Quien muere puede levantarse como caminante en la siguiente fase, salvo que su cadáver
+  //   quede destruido o alguien cercano le dé el golpe de gracia.
+  // · Los caminantes deambulan hacia donde hay gente y atacan: se les abate, muerden o devoran.
+  // · Una mordedura acaba convirtiendo a quien la sufre, salvo amputación a tiempo.
+  const ZT = M.zText || null;
+  if (M.zombies && MAP) {
+    const k = Math.max(3, Math.round(MAP.zones.length * 0.5));
+    for (let i = 0; i < k; i++) walkers.push({ id: nextW++, z: ri(MAP.zones.length), of: null, alive: true });
+  }
+  function zombieUpkeep(ph, dead) {
+    if (!M.zombies || !MAP || !ZT) return;
+    const push = (ev) => { steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; };
+    const mk = (ids, text, kind, z) => { const ev = cur = base(ids, text); ev.kind = kind; ev.z = z; return ev; };
+    const turn = (p) => walkers.push({ id: nextW++, z: p.deathZ != null ? p.deathZ : p.z, of: p.id, alive: true });
+    // 1) Cadáveres que se levantan (si nadie les da antes el golpe de gracia).
+    for (const v of P) if (!v.alive && v.rise && !v.risen) {
+      v.risen = true;
+      const friend = alive().find((q) => q.z === v.deathZ && (sameSide(q, v) || R[q.id][v.id] >= 40));
+      if (friend && Math.random() < 0.5) { const ev = mk([friend], ZT.mercy, "mercy", v.deathZ); ev.x = v.id; v.rise = false; push(ev); continue; }
+      turn(v);
+      const wit = alive().filter((q) => q.z === v.deathZ).slice(0, 3);
+      const ev = mk(wit, wit.length ? ZT.riseSeen : ZT.rise, "rise", v.deathZ); ev.x = v.id;
+      if (wit.length) wit.forEach((q) => { if (R[q.id][v.id] >= 40) moodBy(q, -12); });
+      push(ev);
+    }
+    // 2) Mordidos: la fiebre avanza; amputación, golpe de gracia o transformación.
+    for (const p of alive()) if (p.bitten && !over()) {
+      p.bitten++;
+      if (p.bitten === 2) { push(mk([p], ZT.fever, "worse", p.z)); continue; }
+      const near = alive().filter((q) => q !== p && q.z === p.z && (sameSide(q, p) || R[q.id][p.id] >= 30));
+      const blade = near.find((q) => q.inv.includes("axe") || q.inv.includes("knife"));
+      if (blade && Math.random() < 0.35) { p.bitten = 0; p.wounds = Math.min(3, p.wounds + 2); X.add(p, blade, 30); push(mk([blade, p], ZT.amputate, "relief", p.z)); continue; }
+      if (alive().length <= 2 && !near.length) { p.bitten = 1; continue; } // no se decide la partida en una fiebre
+      if (near.length && Math.random() < 0.5) {
+        const ev = mk([near[0], p], ZT.mercyAlive, "mercy", p.z); ev.noRise = true;
+        kill(p, null, ph, ev, dead); p.risen = true; push(ev); continue;
+      }
+      const ev = mk([p], ZT.turn, "rise", p.z); ev.noRise = true;
+      kill(p, null, ph, ev, dead); p.risen = true; turn(p);
+      for (const q of alive().filter((q) => q.z === p.z && q !== p)) { if (!ev.ids.includes(q.id) && ev.ids.length < 3) ev.ids.push(q.id); }
+      push(ev);
+    }
+    // 3) Ataques de caminantes donde hay gente.
+    for (const z of [...new Set(alive().map((p) => p.z))]) {
+      if (over() || alive().length <= 2) break;
+      const ws = wHere(z);
+      if (!ws.length || Math.random() > Math.min(0.7, 0.16 * ws.length)) continue;
+      const here = alive().filter((p) => p.z === z), v = pick(here);
+      if (baseHere(v) && Math.random() < 0.7) { const ev = mk([v], ZT.baseHold, "escape", z); X.killWalkers(v, 1); push(ev); continue; }
+      const friendW = ws.find((w) => w.of != null && (R[v.id][w.of] >= 40 || sameSide(v, P[w.of])));
+      const pw = clamp(0.5 + power(v) * 0.03 - ws.length * 0.04 + (here.length > 1 ? 0.12 : 0) + (v.inv.some((i) => ["axe", "knife", "spear", "bow"].includes(i)) ? 0.08 : 0), 0.2, 0.9);
+      const roll = Math.random();
+      if (roll < pw) {
+        let ev;
+        if (friendW) { ev = mk([v], ZT.facesFriend, "mercy", z); ev.x = friendW.of; friendW.alive = false; ev.wk = 1; moodBy(v, -10); }
+        else { const n = ws.length > 2 && roll < pw / 2 ? 2 + ri(2) : 1; ev = mk([v], n > 1 ? ZT.killMany : ZT.killOne, "zkill", z); X.killWalkers(v, n); }
+        X.lv(v, 1); push(ev);
+      } else if (roll < pw + (1 - pw) * 0.55) {
+        const helper = here.find((q) => q !== v && (sameSide(q, v) || R[q.id][v.id] >= 30));
+        if (helper && Math.random() < 0.4) { const ev = mk([helper, v], ZT.saved, "zkill", z); X.killWalkers(helper, 1); X.add(v, helper, 30); push(ev); continue; }
+        const ev = mk([v], ZT.bitten, "bite", z); X.bite(v); v.wounds = Math.min(3, v.wounds + 1); push(ev);
+      } else {
+        const ev = mk([v], ZT.eaten, "eaten", z); ev.byWalker = true;
+        kill(v, null, ph, ev, dead); push(ev);
+      }
+    }
+    // 4) Los caminantes siguen el ruido y aparecen más.
+    for (const w of walkers) if (w.alive && Math.random() < 0.4) {
+      const nb = MAP.adj[w.z], withP = nb.filter((x) => alive().some((p) => p.z === x));
+      w.z = withP.length && Math.random() < 0.6 ? pick(withP) : pick(nb);
+    }
+    if (walkers.filter((w) => w.alive).length < MAP.zones.length * 1.6) for (let i = 0, n = 1 + ri(3); i < n; i++) walkers.push({ id: nextW++, z: ri(MAP.zones.length), of: null, alive: true });
   }
 
   // ---- final épico ----
@@ -724,7 +835,8 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
       steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
       forceRupture();
       const dead = [];
-      if (!firstPhase && !ph.gather) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead); }
+      if (!ph.gather && ph.id !== "b") houseDiplomacy(ph);
+      if (!firstPhase && !ph.gather) { moveAll(); zombieUpkeep(ph, dead); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead); }
       // Una reunión (la boda): todo el mundo acude al mismo sitio y después vuelve a casa.
       const homes = new Map();
       if (ph.gather && MAP) {
@@ -813,6 +925,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
           for (const [x, y] of pairs(act)) before.set(x.id + "-" + y.id, status(x, y));
 
           ev = cur = base(act, t);
+          ev.noRise = t.noRise;
           ev.kind = t.kind;
           if (MAP) ev.z = a.z;
           const A = act[0];

@@ -8,7 +8,7 @@ import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
 const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
 const sampleCast = () => SAMPLE.map(([name, gender]) => ({ name, gender, img: null, traits: [] }));
 const ALLY_COLORS = ["#4fb0ff","#7ed46b","#c78bff","#ffd23f","#ff7ab6","#4ee0c8","#ff9f43","#a3b1ff"];
-const GLOBAL_ICON = { cold: "sleepingbag", meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
+const GLOBAL_ICON = { herd: "users", fire: "torch", bomb: "explosives", heli: "base", radio: "scroll", night: "broken", blizzard: "sleepingbag", plague: "medkit", dragon: "grudge", bandits: "sword", harvest: "food", flood: "water", winterSurge: "globe", cold: "sleepingbag", meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
 const HOUSE_STYLE = { war: ["#ff4b3a", "sword"], ally: ["#5fd38a", "link"], none: ["#9fc3ff", "scroll"] };
 const STAT_STYLE = { army: ["#ff8a5c", "sword"], wealth: ["#ffd23f", "coin"], diplo: ["#9fc3ff", "scroll"] };
 const REL_STYLE = { couple: ["#ff5fa2", "heart"], friend: ["#5fd38a", "users"], enemy: ["#ff4b3a", "grudge"], split: ["#c78bff", "heartbreak"], neutral: ["#98a2b6", "link"] };
@@ -81,6 +81,7 @@ function healthHTML(p, t) {
   const bits = [];
   // Necesidades en palabras (no con iconos de objetos, para no confundirlas con lo que lleva encima).
   const nd = tx("needs");
+  if (t[11]) bits.push(`<span class="need bit" style="--hc:#b6ff5c">${esc(nd.bitten)}</span>`);
   if (wounds) bits.push(`<span class="need" style="--hc:#ff7a6b">${esc(nd.wounds(wounds))}</span>`);
   if (hunger >= 2) bits.push(`<span class="need" style="--hc:#9be07f">${esc(hunger >= 4 ? nd.starving : nd.hungry)}</span>`);
   if (thirst >= 2) bits.push(`<span class="need" style="--hc:#6fc2ff">${esc(thirst >= 3 ? nd.parched : nd.thirsty)}</span>`);
@@ -92,6 +93,7 @@ function healthHTML(p, t) {
 const ICONS = {
   arena: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#2a1410"/><path d="M32 9c6 10 15 14 15 27a15 15 0 0 1-30 0c0-8 5-11 7-17 2 5 4 7 7 8-1-7-2-11 1-18z" fill="#ff5a2c"/><path d="M32 30c3 5 7 7 7 12a7 7 0 0 1-14 0c0-4 3-6 4-9 1 2 2 3 3 3z" fill="#ffc247"/></svg>',
   mapa: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0d2826"/><path d="M14 20l12-5 12 5 12-5v29l-12 5-12-5-12 5z" fill="#1d4f48" stroke="#17c9b4" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 15v29M38 20v29" stroke="#17c9b4" stroke-width="2"/><circle cx="32" cy="32" r="14" fill="none" stroke="#c78bff" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="31" cy="30" r="3.5" fill="#ffd83d"/></svg>',
+  zombis: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#16240f"/><path d="M20 50c0-10 4-16 12-16s12 6 12 16z" fill="#4f7a2e"/><circle cx="32" cy="25" r="11" fill="#7fbf4a"/><circle cx="28" cy="23" r="2.4" fill="#16240f"/><circle cx="37" cy="24" r="1.6" fill="#16240f"/><path d="M27 30l2 2 2-2 2 2 2-2" stroke="#16240f" stroke-width="1.8" fill="none"/><path d="M44 36l8-4M46 41l8-1" stroke="#7fbf4a" stroke-width="3" stroke-linecap="round"/></svg>',
   casas: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#2a0f16"/><path d="M14 42l-2-20 11 9 9-15 9 15 11-9-2 20z" fill="#d8344d"/><rect x="14" y="44" width="36" height="6" rx="2" fill="#e3c88f"/><circle cx="32" cy="16" r="3" fill="#e3c88f"/></svg>'
 };
 function renderModes() {
@@ -305,7 +307,12 @@ function evHTML(st, fresh) {
     ev.out.safe.length ? `<span class="tag out-s">${icon("base")}<span>${esc(tx("outSafe", names(ev.out.safe)))}</span></span>` : "",
     !ev.out.k.length && !ev.out.hurt.length && ev.ids.length && !["drop", "rain", "harvest", "heat", "surge", "winterSurge"].includes(ev.gid) ? `<span class="tag out-s">${icon("star")}<span>${esc(tx("outNone"))}</span></span>` : ""
   ] : [];
-  const tags = [...out,
+  const ztags = [
+    ev.wk ? `<span class="tag z-tag">${icon("sword")}<span>${esc(tx("wkTag", ev.wk))}</span></span>` : "",
+    ev.kind === "bite" || (ev.bite && ev.bite.length) ? `<span class="tag z-bite">${icon("broken")}<span>${esc(tx("biteTag"))}</span></span>` : "",
+    ev.kind === "rise" ? `<span class="tag z-tag">${icon("broken")}<span>${esc(tx("riseTag"))}</span></span>` : ""
+  ];
+  const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
     ev.kind === "stupid" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("stupidTag"))}</span></span>` : "",
@@ -506,10 +513,10 @@ function buildMap() {
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
     <g clip-path="url(#mapClip)">${zones}<path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
-    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
+    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
     <g id="mapDots">${dots}</g></g></svg>
     <div class="mtip" id="mapTip" hidden></div>
-    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span><span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
   bindMapHover();
 }
@@ -545,8 +552,10 @@ function mapTipHTML(target) {
   if (zg) {
     const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st;
     const here = game.P.filter((p) => s.p[p.id][0] && s.m.z[p.id] === i);
+    const ws = (s.m.w || []).filter((w) => w[0] === i), wr = ws.filter((w) => w[1] >= 0).map((w) => P(w[1]).name);
+    const walkLine = ws.length ? `<small class="mt-walk">${esc(tx("walkersHere", ws.length, wr.join(", ")))}</small>` : "";
     const inside = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r;
-    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
+    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${walkLine}${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
   }
   return null;
 }
@@ -636,6 +645,20 @@ function updateMap() {
     const title = castle ? `${GM().castleName[S.lang]} · ${names}` : tx(alive ? "baseOf" : "baseRuin", names);
     return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="${shape}" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(title)}</title></g>`;
   }).join("");
+  // Caminantes: hasta 6 por zona (los que fueron participantes, con sus iniciales).
+  if (m.w) {
+    const per = {};
+    for (const w of m.w) (per[w[0]] = per[w[0]] || []).push(w[1]);
+    $("mapWalk").innerHTML = Object.entries(per).map(([zz, list]) => {
+      const Z = game.map.zones[zz];
+      list.sort((a, b) => b - a);
+      const shown = list.slice(0, 6).map((of, k) => {
+        const x = Z.x * 100 + 10 + (k % 6) * 11, y = Z.y * 100 + 92;
+        return of >= 0 ? `<g class="walk risen" transform="translate(${x} ${y - 2})"><circle r="6"/><text y="2.6">${esc(initials(P(of).name).slice(0, 1))}</text></g>` : `<g class="walk" transform="translate(${x} ${y - 1})"><circle r="5"/></g>`;
+      }).join("");
+      return shown + (list.length > 6 ? `<text class="walkn" x="${Z.x * 100 + 66}" y="${Z.y * 100 + 96}">+${list.length - 6}</text>` : "");
+    }).join("");
+  }
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
   const hl = $("mapHl");
   if (z != null) { const Z = game.map.zones[z]; hl.setAttribute("x", Z.x * 100 + 2); hl.setAttribute("y", Z.y * 100 + 2); hl.style.opacity = 1; hl.classList.toggle("boom", glob); } else hl.style.opacity = 0;
@@ -771,7 +794,7 @@ function memberRow(p, s) {
   return `<li>${av(p, { dead: !t[0] })}<span class="mi"><span class="nm">${esc(p.name)}</span><small>${esc(gName(p.g))} · ${esc(tx("lvShort", t[5]))}${t[1] ? ` · ${esc(tx("killsN", t[1]))}` : ""}</small></span><span class="mh">${t[0] ? moodHTML(p, t[10]) + healthHTML(p, t) : ""}</span></li>`;
 }
 function allianceCard(title, col, ps, s, extra = "") {
-  return `<details class="alcard" style="--al:${col}"><summary><div class="avs">${ps.map((p) => av(p)).join("")}</div><span class="at"><b>${esc(title)}</b><small>${esc(tx("membersN", ps.length))}${extra}</small></span></summary><ul>${ps.map((p) => memberRow(p, s)).join("")}</ul></details>`;
+  return `<details class="alcard" style="--al:${col}"><summary><div class="avs">${ps.slice(0, 4).map((p) => av(p)).join("")}${ps.length > 4 ? `<span class="more">+${ps.length - 4}</span>` : ""}</div><span class="at"><b>${esc(title)}</b><small>${esc(tx("membersN", ps.length))}${extra}</small></span></summary><ul>${ps.map((p) => memberRow(p, s)).join("")}</ul></details>`;
 }
 function houseRows(s, type) {
   const rows = s.hs.filter((h) => h[2] === type);
@@ -810,7 +833,7 @@ function renderSide(fresh) {
     const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
     return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
-      const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : "";
+      const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : s.p[p.id][12] ? `<span class="need bit" style="--hc:#7fbf4a">${esc(tx("needs").walker)}</span>` : "";
       const old = prevS.p[p.id][3];
       const items = m.items && alive ? `<div class="inv">${supHTML(inv, m.items)}${invGroups(inv.filter((i) => !SUP.includes(i))).map(([it, n]) => `<i class="${old.filter((o) => o === it).length >= n ? "" : "fresh"}" title="${esc(m.items[it][S.lang])}${n > 1 ? " ×" + n : ""}${m.items[it].use ? ": " + esc(m.items[it].use[S.lang]) : ""}" style="color:${m.items[it].c}">${icon(it)}${qty(n)}</i>`).join("")}</div>` : "";
       const heart = alive && partner != null ? `<span class="pt" title="${esc(tx("partnerOf", P(partner).name))}">${icon("heart")}${esc(P(partner).name)}</span>` : "";

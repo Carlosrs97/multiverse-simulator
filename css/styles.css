@@ -7,6 +7,7 @@
 :root{color-scheme:dark;--bg:#0b0d12;--bg2:#10131b;--panel:#151a24;--panel2:#1b2130;--line:#262d3c;--ink:#eef1f6;--mute:#98a2b6;
   --acc:#ff5a2c;--acc2:#ffc247;--glow:rgba(255,90,44,.20);--r:16px}
 body[data-mode=mapa]{--acc:#17c9b4;--acc2:#ffd83d;--glow:rgba(23,201,180,.2)}
+body[data-mode=zombis]{--acc:#7fbf4a;--acc2:#d6e86a;--glow:rgba(127,191,74,.2)}
 body[data-mode=casas]{--acc:#d8344d;--acc2:#e3c88f;--glow:rgba(216,52,77,.22)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px}
@@ -499,3 +500,22 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 .inv{align-items:center}
 /* Resultado de los eventos globales */
 .out-k{color:#ff6b5b}.out-h{color:#ffb35c}.out-s{color:#5fd38a}
+
+/* Tarjetas de alianzas y casas: las caras no tapan el nombre */
+.alcard .avs{flex:none}
+.alcard .avs .more{margin-left:-8px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;background:var(--bg);border:2px solid var(--bg2);font:700 11px Inter,system-ui;color:var(--mute);position:relative}
+.alcard .at b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.25;font-size:13px}
+
+/* Caminantes */
+.walk circle{fill:#5c8a35;stroke:#0b0d12;stroke-width:1.5}
+.walk.risen circle{fill:#9bd45a;stroke:#2b3d1a;stroke-width:2}
+.walk text{font:800 7px Inter,system-ui;fill:#16240f;text-anchor:middle;pointer-events:none}
+.walkn{font:800 7px Inter,system-ui;fill:#b6ff5c}
+#mapWalk{pointer-events:none}
+.lwalk{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5c8a35;border:1.5px solid #0b0d12}
+.mt-walk{color:#b6ff5c!important}
+.z-tag{color:#9bd45a}.z-bite{color:#d6ff7a}
+.ev.rise,.ev.bite,.ev.eaten{border-color:rgba(127,191,74,.4)}
+.ev.rise{background:linear-gradient(90deg,rgba(127,191,74,.1),transparent 70%),var(--card,#151a24)}
+.need.bit{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}

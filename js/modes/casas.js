@@ -202,6 +202,15 @@ export const casas = {
     ];
   },
   over: (alive) => new Set(alive.map((p) => p.g)).size <= 1,
+  warText: [
+    L("{A}, de {hA}, declara la guerra a {hB}. {B} recoge el guante.", "{A} of {hA} declares war on {hB}. {B} accepts the challenge."),
+    L("Una ofensa en la corte basta: {hA} y {hB} entran en guerra.", "One insult at court is enough: {hA} and {hB} go to war."),
+    L("{A} reclama las tierras de {hB} y moviliza a su ejército. {B} no piensa ceder.", "{A} claims {hB}'s lands and mobilizes the army. {B} won't give in.")
+  ],
+  allyText: [
+    L("{A} y {B} firman un pacto: {hA} y {hB} son ahora aliadas.", "{A} and {B} sign a pact: {hA} and {hB} are now allies."),
+    L("Un matrimonio concertado une a {hA} y {hB}. {A} y {B} sellan la alianza.", "An arranged marriage binds {hA} and {hB}. {A} and {B} seal the alliance.")
+  ],
   ruptureText: L("Sin enemigos comunes, {A} rompe la alianza de {hA} con {hB}.", "With no common enemy left, {A} breaks {hA}'s alliance with {hB}."),
   recap: L("Llegan los cuervos con noticias", "Ravens arrive with news"),
   win: L("{hA} gana la guerra", "{hA} wins the war"),
