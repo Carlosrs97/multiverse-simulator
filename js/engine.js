@@ -634,6 +634,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
           const there = alive().filter((q) => q.z === x), friends = there.filter((q) => sameSide(g[0], q) || R[g[0].id][q.id] >= 40).length;
           w *= (1 + friends * 1.5) * (bold ? 1 + there.length : there.length > 4 ? 0.7 : 1 + there.length * 0.6);
           if (has(g[0], "cowardly") && there.length > friends) w *= 0.5;
+          if (MAP.zones[x].comm) w *= 2.5; // las comunidades de supervivientes atraen a la gente
           return [x, w];
         });
         if (opts.length) { let tot = opts.reduce((s, o) => s + o[1], 0) * Math.random(); for (const [x, w] of opts) { tot -= w; if (tot <= 0) { to = x; break; } } }

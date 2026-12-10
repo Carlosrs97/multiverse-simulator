@@ -272,7 +272,23 @@ const OWN = [
   T("dn",2,"{A} encuentra a {B} herid{B:o} en {Z} y le cura.","{A} finds {B} hurt in {Z} and patches {B:them} up.",{needWound:false,heal:[1],req:(X,a,b)=>X.wounded(b)&&X.avg(a,b)>-20,fx:(X,a,b)=>X.add(b,a,30)}),
   T("dn",2,"{A} y {B} se juegan quién se queda en {Z} a cara o cruz. Pierde {B} y se va.","{A} and {B} flip a coin for who stays in {Z}. {B} loses and leaves.",{w:0.8,kind:"comic"}),
   T("dn",2,"{A} y {B} se encuentran en {Z} y descubren que les une el odio a la misma persona.","{A} and {B} meet in {Z} and find they hate the same person.",{w:0.8,fx:(X,a,b)=>X.both(a,b,18)}),
-  T("dn",2,"{A} encuentra la base de {B} vacía en {Z} y deja una nota: \"Te estoy vigilando\".","{A} finds {B}'s base empty in {Z} and leaves a note: \"I'm watching you\".",{w:0.8,kind:"comic",req:(X,a,b)=>X.rivalBase(a)&&!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-15)})
+  T("dn",2,"{A} encuentra la base de {B} vacía en {Z} y deja una nota: \"Te estoy vigilando\".","{A} finds {B}'s base empty in {Z} and leaves a note: \"I'm watching you\".",{w:0.8,kind:"comic",req:(X,a,b)=>X.rivalBase(a)&&!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-15)}),
+  // ---- tanda nueva del mapa ----
+  T("d",1,"{A} sube a lo más alto de un árbol de {Z} y dibuja un mapa de la zona.","{A} climbs the tallest tree in {Z} and sketches a map of the area.",{bio:["forest"],xp:[0]}),
+  T("d",2,"{A} y {B} se pierden en la niebla de {Z} y acaban en el mismo claro.","{A} and {B} get lost in the fog of {Z} and end up in the same clearing.",{bio:["forest","swamp"],fx:(X,a,b)=>X.both(a,b,8)}),
+  T("d",1,"{A} encuentra un manantial caliente en {Z} y se recupera.","{A} finds a hot spring in {Z} and recovers.",{bio:["mountain","caves"],heal:[0],drink:[0]}),
+  T("d",1,"{A} pasa el día pescando en {Z}. Vuelve con la mochila llena.","{A} spends the day fishing in {Z}. Comes back with a full bag.",{bio:["lake"],get:["food","food"]}),
+  T("d",2,"{A} empuja a {B} al agua helada de {Z}.","{A} pushes {B} into the icy water of {Z}.",{bio:["lake","mountain"],k:[1],by:[0],w:0.7}),
+  T("d",1,"{A} cruza {Z} de noche guiándose por las estrellas.","{A} crosses {Z} at night by the stars.",{bio:["desert","meadow"],xp:[0]}),
+  T("d",1,"Un escorpión de {Z} pica a {A}.","A scorpion in {Z} stings {A}.",{bio:["desert"],wound:[0]}),
+  T("d",2,"{A} y {B} se resguardan del sol en una cueva de {Z} y hablan durante horas.","{A} and {B} shelter from the sun in a cave in {Z} and talk for hours.",{bio:["desert","caves"],fx:(X,a,b)=>X.both(a,b,14)}),
+  T("d",1,"{A} encuentra pinturas antiguas en las paredes de {Z}.","{A} finds ancient paintings on the walls of {Z}.",{bio:["caves","ruins"],xp:[0]}),
+  T("d",1,"En {Z}, {A} construye una balsa con troncos y cuerda.","In {Z}, {A} builds a raft from logs and rope.",{bio:["lake","swamp"],need:"rope",xp:[0]}),
+  T("d",2,"{A} tiende una red entre los árboles de {Z} y atrapa a {B}.","{A} strings a net between the trees of {Z} and catches {B}.",{bio:["forest"],wound:[1],req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-30)}),
+  T("d",1,"Un rebaño en estampida cruza {Z}. {A} se sube a una roca a tiempo.","A stampeding herd crosses {Z}. {A} climbs a rock just in time.",{bio:["meadow"]}),
+  T("d",1,"Un rebaño en estampida cruza {Z} y arrolla a {A}.","A stampeding herd crosses {Z} and tramples {A}.",{bio:["meadow"],k:[0],w:0.6}),
+  T("n",2,"{A} y {B} ven una lluvia de estrellas desde {Z}. Piden el mismo deseo.","{A} and {B} watch a meteor shower from {Z}. They make the same wish.",{bio:["meadow","mountain","desert"],fx:(X,a,b)=>X.both(a,b,15)}),
+  T("dn",1,"{A} se hace fuerte en {Z} y espera a que vengan a por {A:them}.","{A} digs in at {Z} and waits for them to come.",{req:(X,a)=>X.hasBase(a),xp:[0]})
 ];
 
 // Eventos globales: no hay fases fijas, pero el mapa puede sorprender en cualquier momento.

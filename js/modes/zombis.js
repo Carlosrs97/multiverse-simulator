@@ -197,7 +197,29 @@ const OWN = [
 
   // ---- finales sin retorno ----
   T("dn",2,"{A} remata a {B} y quema el cuerpo para que no vuelva.","{A} finishes {B} off and burns the body so it won't come back.",{k:[1],by:[0],noRise:true,w:0.6}),
-  T("dn",1,"{A} cae en {Z} y nadie llega a tiempo de darle el golpe de gracia.","{A} falls in {Z} and no one gets there in time to finish the job.",{k:[0],w:0.6})
+  T("dn",1,"{A} cae en {Z} y nadie llega a tiempo de darle el golpe de gracia.","{A} falls in {Z} and no one gets there in time to finish the job.",{k:[0],w:0.6}),
+  // ---- tanda nueva del apocalipsis ----
+  T("dn",2,"{A} y {B} encuentran una casa con generador. Esa noche ven una película.","{A} and {B} find a house with a generator. That night they watch a movie.",{bio:URBAN,fx:(X,a,b)=>X.both(a,b,15)}),
+  T("dn",1,"{A} encuentra un perro abandonado en {Z}. Ahora tiene compañía y un buen oído de guardia.","{A} finds an abandoned dog in {Z}. Now {A:they} has company and a good watchdog.",{xp:[0]}),
+  T("dn",1,"El perro de {A} le avisa de un caminante justo a tiempo.","{A}'s dog warns {A:them} of a walker just in time.",{req:W,fx:(X,a)=>X.killWalkers(a,1)}),
+  T("dn",2,"{A} encuentra a {B} encerrad{B:o} en un coche, sin agua, y le saca.","{A} finds {B} locked in a car with no water and pulls {B:them} out.",{fx:(X,a,b)=>{X.add(b,a,40);X.mem(b,"saved",{b:a})},drink:[1]}),
+  T("dn",1,"{A} pinta en una pared de {Z}: \"Hay supervivientes. Vamos al norte\".","{A} paints on a wall in {Z}: \"Survivors here. Heading north\".",{}),
+  T("dn",2,"{A} lee el mensaje de {B} en una pared y sigue sus pasos.","{A} reads {B}'s message on a wall and follows the trail.",{req:(X,a,b)=>X.avg(a,b)>-10,fx:(X,a,b)=>X.both(a,b,8)}),
+  T("dn",1,"{A} construye una lanza atando un cuchillo a un palo de escoba.","{A} makes a spear by tying a knife to a broom handle.",{need:"knife",xp:[0]}),
+  T("dn",1,"{A} encuentra una moto en {Z} y la pone en marcha a la primera.","{A} finds a motorbike in {Z} and gets it running first try.",{bio:["desert",...URBAN],xp:[0]}),
+  T("dn",2,"{A} y {B} vacían una armería y se sienten invencibles. Durante un rato.","{A} and {B} clear out a gun shop and feel invincible. For a while.",{bio:URBAN,get:["bow","explosives"],side:[[0,1]]}),
+  T("dn",2,"{A} encuentra a {B} hablando con la foto de su familia.","{A} finds {B} talking to a photo of {B:their} family.",{fx:(X,a,b)=>X.both(a,b,10)}),
+  T("dn",1,"{A} recoge semillas en {Z}: si sobrevive, plantará.","{A} collects seeds in {Z}: if {A:they} survives, {A:they}'ll plant them.",{bio:["meadow"]}),
+  T("dn",2,"{A} encuentra a {B} con una mordedura en el hombro. {B} dice que es un arañazo.","{A} finds {B} with a bite on the shoulder. {B} says it's a scratch.",{w:3,req:(X,a,b)=>X.bitten(b),fx:(X,a,b)=>X.add(a,b,-15)}),
+  T("dn",2,"{A} le promete a {B}, que está mordid{B:o}, que cuidará de los suyos.","{A} promises {B}, who's been bitten, to look after {B:their} people.",{w:3,req:(X,a,b)=>X.bitten(b)&&X.avg(a,b)>=20,fx:(X,a,b)=>X.both(a,b,20)}),
+  T("dn",3,"{A} vota a favor de expulsar a {B} del grupo. {C} vota en contra.","{A} votes to throw {B} out of the group. {C} votes against.",{w:1,req:(X,a,b,c)=>c&&X.sameSide(a,b)&&X.sameSide(a,c),fx:(X,a,b,c)=>{X.add(b,a,-35);X.add(b,c,20)}}),
+  T("dn",2,"{A} y {B} discuten si dejar entrar a desconocidos al refugio. Gana {A}.","{A} and {B} argue over letting strangers into the shelter. {A} wins.",{req:(X,a,b)=>X.hasBase(a)&&X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-8)}),
+  T("dn",1,"Un caminante con uniforme de bombero lleva una radio encendida. {A} se la quita.","A walker in a firefighter uniform has a working radio. {A} takes it.",{req:W,xp:[0],fx:(X,a)=>X.killWalkers(a,1)}),
+  T("dn",1,"{A} se esconde en un armario mientras los caminantes registran la casa.","{A} hides in a closet while the walkers shuffle through the house.",{req:W,bio:URBAN}),
+  T("dn",2,"{A} roba la moto de {B} y le deja rodead{B:o} de caminantes.","{A} steals {B}'s motorbike and leaves {B:them} surrounded by walkers.",{k:[1],by:[0],w:0.5,req:(X,a,b)=>W(X,a)&&!X.sameSide(a,b)}),
+  T("dn",1,"{A} cae por un agujero en el suelo de {Z}. Abajo hay caminantes.","{A} falls through a hole in the floor in {Z}. There are walkers below.",{k:[0],kind:"eaten",w:0.5,bio:URBAN}),
+  T("n",1,"{A} no puede dormir: cada ruido parece un caminante.","{A} can't sleep: every noise sounds like a walker.",{}),
+  T("n",2,"{A} y {B} se dan la mano bajo la manta mientras pasa la horda.","{A} and {B} hold hands under the blanket as the horde passes.",{req:(X,a,b)=>X.avg(a,b)>=20,fx:(X,a,b)=>X.both(a,b,18)})
 ];
 
 const GLOBALS = [

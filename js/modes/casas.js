@@ -174,7 +174,30 @@ const EVENTS = [
   T("c",1,"{A} intenta montar el caballo más salvaje del reino para presumir.","{A} tries to ride the wildest horse in the realm to show off.",{k:[0],kind:"stupid",w:0.5}),
   T("c",1,"{A} se cae por las escaleras del castillo cargando un barril de vino.","{A} falls down the castle stairs carrying a barrel of wine.",{k:[0],kind:"stupid",w:0.5}),
   T("w",1,"{A} carga contra el enemigo… en la dirección equivocada.","{A} charges at the enemy… in the wrong direction.",{kind:"comic"}),
-  T("w",1,"{A} se pone la armadura al revés antes de la batalla y no ve nada.","{A} puts {A:their} armor on backwards before the battle and can't see a thing.",{k:[0],kind:"stupid",w:0.4})
+  T("w",1,"{A} se pone la armadura al revés antes de la batalla y no ve nada.","{A} puts {A:their} armor on backwards before the battle and can't see a thing.",{k:[0],kind:"stupid",w:0.4}),
+  // ---- tanda nueva: corte, guerra y bodas ----
+  T("c",2,"{A} y {B} negocian en secreto un matrimonio entre sus casas.","{A} and {B} secretly negotiate a marriage between their houses.",{ req: (X, a, b) => !X.sameSide(a, b) && X.hs(a, b) !== "war", fx: (X, a, b) => { X.both(a, b, 15); X.stat(a, "diplo", 4); X.stat(b, "diplo", 4); } }),
+  T("c",1,"{A} organiza una cacería real. Media corte le debe un favor.","{A} hosts a royal hunt. Half the court owes {A:them} a favor.",{ xp: [0], fx: (X, a) => { X.stat(a, "diplo", 6); X.stat(a, "wealth", -5); } }),
+  T("c",1,"{A} encarga una espada del mejor acero. Cuesta una fortuna.","{A} commissions a sword of fine steel. It costs a fortune.",{ req: (X, a) => X.H(a).wealth >= 20, xp: [0], fx: (X, a) => X.stat(a, "wealth", -12) }),
+  T("c",1,"Los maestres de {hA} descubren una vieja profecía sobre {A}.","{hA}'s maesters uncover an old prophecy about {A}.",{ xp: [0], fx: (X, a) => X.stat(a, "diplo", 5) }),
+  T("c",2,"{A} sorprende a {B} leyendo su correspondencia.","{A} catches {B} reading {A:their} letters.",{ fx: (X, a, b) => { X.add(a, b, -30); } }),
+  T("c",2,"{A} paga las deudas de {hB} a cambio de su lealtad.","{A} pays {hB}'s debts in exchange for loyalty.",{ req: (X, a, b) => X.H(a).wealth >= 30 && X.H(b).wealth < 30 && X.hs(a, b) !== "war", fx: (X, a, b) => { X.stat(a, "wealth", -15); X.stat(b, "wealth", 15); X.setHs(a, b, "ally"); } }),
+  T("c",2,"{A} acusa a {B} de traición ante la corte. Nadie le cree.","{A} accuses {B} of treason before the court. No one believes it.",{ fx: (X, a, b) => { X.stat(a, "diplo", -6); X.add(b, a, -35); } }),
+  T("c",2,"{A} acusa a {B} de traición ante la corte. {B} acaba en la mazmorra y muere allí.","{A} accuses {B} of treason before the court. {B} ends up in the dungeon and dies there.",{ k: [1], by: [0], w: 0.5, req: (X, a, b) => X.H(a).diplo > X.H(b).diplo }),
+  T("c",1,"{A} perdona a un ladrón en lugar de ahorcarlo. El pueblo le adora.","{A} pardons a thief instead of hanging him. The people adore {A:them}.",{ fx: (X, a) => X.stat(a, "diplo", 7) }),
+  T("c",1,"{A} sube los impuestos de {hA}. Las arcas se llenan, el pueblo murmura.","{A} raises {hA}'s taxes. The coffers fill, the people grumble.",{ fx: (X, a) => { X.stat(a, "wealth", 12); X.stat(a, "diplo", -6); } }),
+  T("c",2,"{A} reta a {B} a un juicio por combate y pierde.","{A} demands trial by combat against {B} and loses.",{ k: [0], by: [1], w: 0.6 }),
+  T("c",2,"{A} envía a {B} un barril de vino envenenado como regalo de paz.","{A} sends {B} a barrel of poisoned wine as a peace gift.",{ k: [1], by: [0], w: 0.6, req: (X, a, b) => X.hs(a, b) === "war" }),
+  T("w",2,"{A} hace prisionero a {B} y pide un rescate a {hB}.","{A} takes {B} prisoner and demands a ransom from {hB}.",{ req: (X, a, b) => X.hs(a, b) === "war", fx: (X, a, b) => { X.stat(a, "wealth", 15); X.stat(b, "wealth", -15); X.add(b, a, -30); } }),
+  T("w",2,"{A} y {B} libran un duelo singular para evitar una batalla. Gana {A}.","{A} and {B} fight a single combat to avoid a battle. {A} wins.",{ k: [1], by: [0], xp: [0], req: (X, a, b) => X.hs(a, b) === "war" }),
+  T("w",1,"{A} pasa el invierno en campaña. Sus hombres le adoran.","{A} spends the winter on campaign. The soldiers adore {A:them}.",{ xp: [0], fx: (X, a) => X.stat(a, "army", 6) }),
+  T("w",1,"La disentería se extiende por el campamento de {hA}.","Dysentery spreads through {hA}'s camp.",{ fx: (X, a) => X.stat(a, "army", -9) }),
+  T("w",2,"{A} cambia de bando en mitad de la batalla y se une a {hB}.","{A} switches sides mid-battle and joins {hB}.",{ w: 0.4, req: (X, a, b) => X.has(a, "treacherous") && !X.sameSide(a, b), fx: (X, a, b) => { X.stat(a, "army", -10); X.stat(b, "army", 10); X.add(b, a, 20); } }),
+  T("w",2,"{A} intercepta los suministros de {hB}. Sus soldados pasan hambre.","{A} intercepts {hB}'s supplies. Their soldiers go hungry.",{ req: (X, a, b) => X.hs(a, b) === "war", fx: (X, a, b) => { X.stat(b, "army", -8); X.stat(a, "wealth", 6); } }),
+  T("b",2,"{A} y {B} se juran amor eterno durante la boda… de otros.","{A} and {B} swear eternal love during the wedding… someone else's.",{ fx: (X, a, b) => X.both(a, b, 25) }),
+  T("b",1,"{A} se emborracha en la boda y desvela los secretos de {hA}.","{A} gets drunk at the wedding and spills {hA}'s secrets.",{ kind: "comic", fx: (X, a) => X.stat(a, "diplo", -8) }),
+  T("b",2,"Los músicos dejan de tocar. {A} saca un puñal y apuñala a {B}.","The musicians stop playing. {A} pulls a dagger and stabs {B}.",{ k: [1], by: [0], w: 0.7 }),
+  T("b",3,"{A} pide la mano de {B} delante de todos. {C} se levanta y se va.","{A} asks for {B}'s hand in front of everyone. {C} stands up and leaves.",{ fx: (X, a, b, c) => { X.both(a, b, 25); X.add(c, a, -25); } })
 ];
 
 export const casas = {

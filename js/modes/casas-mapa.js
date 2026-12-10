@@ -67,7 +67,15 @@ const OWN = [
 
   // ---- invierno ----
   T("c",1,"El invierno se acerca a {Z}: {A} manda llenar los graneros.","Winter approaches {Z}: {A} orders the granaries filled.",{fx:(X,a)=>X.stat(a,"wealth",-4)}),
-  T("w",1,"{A} lleva a sus tropas a cuarteles de invierno antes de que llegue el frío.","{A} takes the troops into winter quarters before the cold arrives.",{xp:[0]})
+  T("w",1,"{A} lleva a sus tropas a cuarteles de invierno antes de que llegue el frío.","{A} takes the troops into winter quarters before the cold arrives.",{xp:[0]}),
+  // ---- tanda nueva con mapa ----
+  T("w",2,"El ejército de {hA}, con {A} al frente, intercepta a los exploradores de {hB} en {Z}.","{hA}'s army, led by {A}, intercepts {hB}'s scouts in {Z}.",{wound:[1],req:(X,a,b)=>X.hs(a,b)==="war"}),
+  T("w",1,"{A} construye un puente sobre el río de {Z} para que pase el ejército.","{A} builds a bridge over the river in {Z} so the army can cross.",{bio:["lake","swamp"],xp:[0],fx:(X,a)=>X.stat(a,"army",3)}),
+  T("w",1,"{A} recluta a los campesinos de {Z} para {hA}.","{A} recruits the peasants of {Z} for {hA}.",{req:(X,a)=>X.ownsHere(a),fx:(X,a)=>X.stat(a,"army",7)}),
+  T("w",1,"{A} quema los puentes de {Z} para frenar al enemigo.","{A} burns the bridges of {Z} to slow the enemy.",{xp:[0]}),
+  T("c",1,"Un cuervo trae a {A} noticias de {Z}: la frontera está tranquila.","A raven brings {A} news from {Z}: the border is quiet.",{}),
+  T("c",2,"{A} envía a {B} un cuervo con una amenaza.","{A} sends {B} a raven with a threat.",{req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-15)}),
+  T("c",2,"{A} y {B} se cartean en secreto durante meses. Nadie lo sabe.","{A} and {B} exchange secret letters for months. No one knows.",{req:(X,a,b)=>!X.sameSide(a,b)&&X.avg(a,b)>=10,fx:(X,a,b)=>X.both(a,b,18)})
 ];
 
 const GLOBALS = [
