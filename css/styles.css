@@ -580,3 +580,25 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 
 .desp-tag{color:#6fc2ff}
 .ev.desperate{border-color:rgba(111,194,255,.4)}
+
+/* Anuncios: siempre etiquetados y lejos de los botones */
+.adslot{margin:28px auto;max-width:980px;min-height:90px;text-align:center}
+.adslot .adlbl{display:block;font:600 10px Inter,system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.side-ad{margin:16px 0 4px;min-height:250px}
+@media(max-width:720px){.side-ad{display:none!important}}
+#feed .adslot{margin:22px 0 90px}
+/* Portada: qué es, cómo se juega y preguntas */
+.about{max-width:980px;margin:40px auto 120px;padding:0 4px;color:var(--mute);line-height:1.6}
+.about h2{font:700 22px "Chakra Petch",Inter,system-ui;color:var(--text,#fff);margin:34px 0 10px}
+.about h3{font:700 15px Inter,system-ui;color:var(--text,#fff);margin:0 0 6px}
+.about p{margin:0 0 10px}
+.about-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
+.about-grid>div{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.about ol{padding-left:20px}
+.about li{margin-bottom:6px}
+.about details{border-bottom:1px solid var(--line);padding:10px 0}
+.about summary{cursor:pointer;color:var(--text,#fff);font-weight:600}
+.about details p{margin:8px 0 0}
+.flinks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px}
+.flinks a,.linkbtn{color:var(--text,#fff);opacity:.8;font:600 13px Inter,system-ui;text-decoration:none;background:none;border:0;padding:0;cursor:pointer}
+.flinks a:hover,.linkbtn:hover{opacity:1;text-decoration:underline}

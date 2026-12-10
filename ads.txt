@@ -1,0 +1,5 @@
+# ads.txt de Multiverse Simulator
+# Cuando AdSense apruebe tu sitio, sustituye pub-XXXXXXXXXXXXXXXX por tu ID de editor
+# (el mismo número que "ca-pub-..." pero sin "ca-") y quita la almohadilla de la línea siguiente.
+# IMPORTANTE: este archivo tiene que estar en la RAÍZ de tu dominio (tudominio.com/ads.txt).
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

@@ -4,6 +4,10 @@
 
 **EN** · Drop your friends into another universe and see who survives. Add participants (with photos if you like), split them into groups and the story writes itself, event by event, with animations and sound, until only one is left.
 
+## Anuncios
+
+La web está preparada para Google AdSense (huecos de anuncio, política de privacidad, aviso de consentimiento, SEO, `ads.txt`). Los pasos para activarla están en [MONETIZACION.md](MONETIZACION.md).
+
 ## Universos / Universes
 
 | Modo | Mode | Cómo se gana / How to win |

@@ -62,6 +62,34 @@ export const UI = {
     paste: "Pegar una lista", pasteHint: "Un nombre por línea", pasteAdd: "Añadir a la lista",
     namePh: "Nombre", photo: "Cambiar foto", remove: "Quitar",
     start: "Empezar simulación",
+    adLabel: "Publicidad", privacy: "Privacidad y cookies", privacyChoices: "Gestionar cookies", source: "Código en GitHub", contact: "Contacto",
+    about: {
+      title: "Simulador de Hunger Games y batallas con tus amigos",
+      intro: [
+        "Multiverse Simulator es un simulador gratuito en el navegador: añades a tus amigos (con nombre, género, rasgos de personalidad y foto si quieres), eliges un universo y la historia se escribe sola, evento a evento, hasta que solo queda uno.",
+        "Cada partida ocurre sobre un mapa distinto generado al azar. Los personajes se mueven, forman alianzas, se enamoran, se traicionan, pasan hambre y sed, levantan bases y guardan rencores. Nada está escrito de antemano: con cientos de eventos y reglas que se combinan, no hay dos partidas iguales."
+      ],
+      modes: [
+        ["La Arena", "El clásico al estilo Hunger Games: baño de sangre, distritos que juegan en equipo, objetos, el banquete y una tormenta que cierra el mapa y obliga a todos a encontrarse."],
+        ["Guerra de Casas", "Casas nobles con castillo, territorio, ejército, oro y diplomacia. Declaran guerras, firman pactos, conquistan tierras y libran batallas épicas por el Trono de Ceniza."],
+        ["Apocalipsis Zombi", "Grupos de supervivientes en una ciudad llena de caminantes. Los muertos se levantan si nadie remata su cadáver y una mordedura te transforma si nadie amputa a tiempo."]
+      ],
+      howTitle: "Cómo se juega",
+      how: [
+        "Elige un universo y el tamaño de los grupos (distritos, casas o grupos de supervivientes).",
+        "Añade participantes: escribe nombres, pega una lista o usa los de ejemplo. Puedes poner fotos, género y rasgos como Amable, Traicionero o Astuto.",
+        "Ajusta la letalidad, el drama y las relaciones en Ajustes, o guarda tu configuración para repetirla.",
+        "Pulsa Empezar y avanza la historia evento a evento. Pasa el ratón por el mapa para ver a cada personaje y abre las gráficas para ver quién tiene más opciones de ganar."
+      ],
+      faqTitle: "Preguntas frecuentes",
+      faq: [
+        ["¿Es gratis?", "Sí. Se juega en el navegador, en el ordenador o en el móvil, sin registrarse."],
+        ["¿Se parece a BrantSteele?", "La idea es la misma (meter a tus amigos en una arena y ver quién gana), pero aquí hay mapa, relaciones con memoria, estado de ánimo, hambre y sed, bases, territorios, batallas y varios universos."],
+        ["¿Se guardan mis fotos o mis datos?", "No salen de tu navegador. La configuración se guarda en tu propio dispositivo y puedes borrarla cuando quieras."],
+        ["¿Puedo compartir una partida?", "Puedes copiar el resultado y compartir tu lista de participantes con un código para que otra persona la cargue."],
+        ["¿Está en inglés?", "Sí: cambia entre español e inglés con el botón de arriba."]
+      ]
+    },
     age: "Ficción hecha por fans, sin relación con ninguna saga oficial. Contiene violencia ficticia: recomendada a partir de 13 años.",
     count: (n) => `${n} participantes`,
     needMore: "Añade al menos 2 participantes con nombre",
@@ -144,6 +172,34 @@ export const UI = {
     paste: "Paste a list", pasteHint: "One name per line", pasteAdd: "Add to the list",
     namePh: "Name", photo: "Change photo", remove: "Remove",
     start: "Start simulation",
+    adLabel: "Advertisement", privacy: "Privacy & cookies", privacyChoices: "Manage cookies", source: "Code on GitHub", contact: "Contact",
+    about: {
+      title: "Hunger Games and battle simulator with your friends",
+      intro: [
+        "Multiverse Simulator is a free browser simulator: add your friends (with a name, gender, personality traits and a photo if you like), pick a universe and the story writes itself, event by event, until only one is left.",
+        "Every game takes place on a different random map. Characters move around, form alliances, fall in love, betray each other, go hungry and thirsty, build bases and hold grudges. Nothing is scripted: with hundreds of events and rules that combine, no two games are alike."
+      ],
+      modes: [
+        ["The Arena", "The Hunger Games-style classic: bloodbath, districts playing as teams, items, the feast and a storm that closes in and forces everyone to meet."],
+        ["War of Houses", "Noble houses with a castle, territory, army, gold and diplomacy. They declare wars, sign pacts, conquer lands and fight epic battles for the Ash Throne."],
+        ["Zombie Apocalypse", "Survivor groups in a city full of walkers. The dead rise unless someone destroys the body, and a bite turns you unless someone amputates in time."]
+      ],
+      howTitle: "How to play",
+      how: [
+        "Pick a universe and the group size (districts, houses or survivor groups).",
+        "Add participants: type names, paste a list or use the sample ones. You can add photos, gender and traits like Kind, Treacherous or Cunning.",
+        "Tune lethality, drama and relationships in Settings, or save your setup to play it again.",
+        "Press Start and move the story forward event by event. Hover over the map to see each character and open the charts to see who's most likely to win."
+      ],
+      faqTitle: "FAQ",
+      faq: [
+        ["Is it free?", "Yes. It runs in the browser, on desktop or mobile, with no sign-up."],
+        ["Is it like BrantSteele?", "Same idea (put your friends in an arena and see who wins), but here there's a map, relationships with memory, mood, hunger and thirst, bases, territories, battles and several universes."],
+        ["Are my photos or data stored?", "They never leave your browser. Your setup is saved on your own device and you can delete it anytime."],
+        ["Can I share a game?", "You can copy the result and share your cast with a code so someone else can load it."],
+        ["Is it in Spanish too?", "Yes: switch between English and Spanish with the button at the top."]
+      ]
+    },
     age: "Fan-made fiction, not affiliated with any official franchise. Contains fictional violence: recommended for ages 13+.",
     count: (n) => `${n} participants`,
     needMore: "Add at least 2 named participants",

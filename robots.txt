@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://carlosrs97.github.io/multiverse-simulator/sitemap.xml

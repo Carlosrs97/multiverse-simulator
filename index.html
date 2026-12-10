@@ -4,9 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0d12">
-<title>Multiverse Simulator</title>
+<title>Multiverse Simulator — Simulador de Hunger Games, guerra de casas y apocalipsis zombi</title>
 <meta name="claude:search" content="Multiverse Simulator is a browser story simulator: add your friends as cards with names and photos, group them into districts or noble houses, and watch an automatic survival story play out one event at a time with small animations and sound effects. The Arena mode tracks each participant's gear and alliances in a side roster; War of Houses is a medieval struggle of houses for a throne. Dark cinematic look with ember or crimson accents, in Spanish and English. Similar to battle royale and hunger-games style simulators.">
-<meta name="description" content="Simulador de historias: mete a tus amigos en una arena o en una guerra de casas y mira quién sobrevive. Story simulator: drop your friends into an arena or a war of houses.">
+<meta name="description" content="Simulador gratis estilo Hunger Games: mete a tus amigos en una arena, una guerra de casas o un apocalipsis zombi sobre un mapa y mira quién sobrevive. Alianzas, traiciones, romances y cientos de eventos.">
+<meta name="keywords" content="hunger games simulator, simulador hunger games, brantsteele, simulador de batallas, battle royale simulator, zombie simulator, juego de amigos">
+<link rel="canonical" href="https://carlosrs97.github.io/multiverse-simulator/">
+<link rel="alternate" hreflang="es" href="https://carlosrs97.github.io/multiverse-simulator/">
+<link rel="alternate" hreflang="en" href="https://carlosrs97.github.io/multiverse-simulator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Multiverse Simulator">
+<meta property="og:title" content="Multiverse Simulator — ¿Quién de tus amigos sobreviviría?">
+<meta property="og:description" content="Mete a tus amigos en una arena, una guerra de casas o un apocalipsis zombi y mira la historia escribirse sola.">
+<meta property="og:url" content="https://carlosrs97.github.io/multiverse-simulator/">
+<meta property="og:image" content="https://carlosrs97.github.io/multiverse-simulator/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Multiverse Simulator — ¿Quién de tus amigos sobreviviría?">
+<meta name="twitter:description" content="Arena, guerra de casas o apocalipsis zombi sobre un mapa. Alianzas, traiciones y cientos de eventos.">
+<meta name="twitter:image" content="https://carlosrs97.github.io/multiverse-simulator/img/og.png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<!-- AdSense: cuando tengas tu ID de editor, quita los comentarios de la línea siguiente y pon tu ID (también en js/ads.js). -->
+<!-- <meta name="google-adsense-account" content="ca-pub-XXXXXXXXXXXXXXXX"> -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Multiverse Simulator","url":"https://carlosrs97.github.io/multiverse-simulator/","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":["es","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Simulador gratis estilo Hunger Games con arena, guerra de casas y apocalipsis zombi sobre un mapa."}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -121,6 +143,8 @@
     <div class="groups" id="groups"></div>
     <input type="file" id="photo" accept="image/*" hidden>
   </section>
+  <div class="adslot" data-slot="home" hidden></div>
+  <section class="about" id="about"></section>
 </main>
 <div class="modal" id="cfg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
@@ -182,6 +206,7 @@
       </div>
       <p class="sidehint"><small id="rLeft"></small> · <span data-i="memHint">Toca a alguien para ver sus recuerdos.</span></p>
       <div id="sideBody"></div>
+      <div class="adslot side-ad" data-slot="side" hidden></div>
     </aside>
   </div>
 </main>
@@ -199,6 +224,7 @@
 </div></nav>
 
 <footer><div class="wrap">
+  <nav class="flinks"><a href="privacidad.html" data-i="privacy">Privacidad y cookies</a><button type="button" class="linkbtn" id="privacyChoices" data-i="privacyChoices" hidden>Gestionar cookies</button><a href="https://github.com/Carlosrs97/multiverse-simulator" target="_blank" rel="noopener" data-i="source">Código en GitHub</a><a href="https://github.com/Carlosrs97/multiverse-simulator/issues" target="_blank" rel="noopener" data-i="contact">Contacto</a></nav>
   <p data-i="age"></p>
   <p data-i="ai"></p>
   <p data-i="legal"></p>

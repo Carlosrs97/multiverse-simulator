@@ -1,5 +1,6 @@
 // Interfaz: editor de participantes, ajustes y reproductor de la partida.
 import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
+import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
 import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted } from "./audio.js";
@@ -266,11 +267,19 @@ function applyLang() {
   $("pasteBox").placeholder = tx("pasteHint");
   for (const [id, k] of [["restart", "restart"], ["rosterBtn", "roster"], ["toEnd", "toEnd"], ["skip", "skip"], ["again", "again"]]) $(id).setAttribute("aria-label", tx(k));
   setSoundBtn();
-  renderModes(); renderSizes(); renderGroups();
+  renderModes(); renderSizes(); renderGroups(); renderAbout();
   if (!$("cfg").hidden) renderCfg();
   if (!$("trSheet").hidden) renderTraitSheet();
   if (!$("prSheet").hidden) renderPresets();
   if (game) { buildMap(); rebuild(); }
+}
+// Texto de portada: qué es, cómo se juega y preguntas frecuentes (útil para la gente y para Google).
+function renderAbout() {
+  const A = tx("about");
+  $("about").innerHTML = `<h2>${esc(A.title)}</h2>${A.intro.map((p) => `<p>${esc(p)}</p>`).join("")}
+    <div class="about-grid">${A.modes.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div>
+    <h2>${esc(A.howTitle)}</h2><ol>${A.how.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+    <h2>${esc(A.faqTitle)}</h2>${A.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}`;
 }
 function setSoundBtn() {
   $("snd").innerHTML = icon(S.sound ? "snd" : "mute");
@@ -423,14 +432,16 @@ function renderHead(st) {
   $("pBrief").innerHTML = b; $("pBrief").hidden = !b;
 }
 function headBody(st) {
-  if (st.type === "win") return winHTML(st);
+  if (st.type === "win") return winHTML(st) + (adsOn() ? `<div class="adslot" data-slot="result" hidden></div>` : "");
   if (st.type === "recap") return st.ids.length ? `<div class="recap" id="recapGrid"></div>` : `<p class="none">${esc(tx("none"))}</p>`;
   return `<p class="hint">${esc(tx("tapHint"))}</p>`;
 }
+function fillResultAd() { const el = $("feed").querySelector('.adslot[data-slot="result"]'); if (el) fillAd(el, tx("adLabel")); }
 function appendItem(st, fresh) {
   $("feed").querySelector(".hint")?.remove();
   const target = st.type === "fallen" ? $("recapGrid") || $("feed") : $("feed");
   target.insertAdjacentHTML("beforeend", itemHTML(st, fresh));
+  if (st.type === "win") fillResultAd();
 }
 function rebuild() {
   if (idx < 0) return;
@@ -438,6 +449,7 @@ function rebuild() {
   renderHead(game.steps[h]);
   $("feed").innerHTML = headBody(game.steps[h]);
   for (let i = h + 1; i <= idx; i++) appendItem(game.steps[i], false);
+  fillResultAd();
   if (idx !== h && game.steps[idx].type !== "win") $("pLeft").innerHTML = tx("left", game.steps[idx].left);
   renderSide(false); updateControls(); window.scrollTo(0, 0);
 }
@@ -1102,4 +1114,7 @@ document.addEventListener("keydown", (e) => {
 
 document.body.dataset.mode = S.mode;
 applyLang();
+// Anuncios y botón de privacidad: solo si AdSense está configurado en js/ads.js.
+initAds(tx("adLabel"));
+if (adsOn()) { $("privacyChoices").hidden = false; $("privacyChoices").addEventListener("click", openPrivacyChoices); }
 window.__mvs = { simulate, MODES, REL, MEMORY_TEXT, randomTraits, ESCAPE_TEXT, SURVIVAL_TEXT, FINALE };
