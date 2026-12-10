@@ -35,6 +35,9 @@ En todos los universos / In every universe:
 - **Recursos acumulables**: agua y comida se encuentran con facilidad (más en lagos, bosques o desde la base), se guardan hasta 4 de cada y las alianzas y equipos los reparten entre sí.
 - **Bases que protegen**: quien está en su base casi siempre sobrevive a catástrofes y peligros del entorno, descansa, se cura y tiende a quedarse varios días.
 - **Momentos cómicos y muertes absurdas** en todos los universos.
+- **Mapa por defecto en la Arena y en la Guerra de Casas** (se puede quitar en Ajustes → Mapa). En las Casas, cada una tiene su castillo; la diplomacia llega por cuervo, pero las batallas solo ocurren si los ejércitos se encuentran; en guerra marchan hacia el enemigo y pueden sitiar castillos; el Invierno avanza desde los bordes; y la boda reúne a todos en un mismo castillo.
+- **Ánimo realista**: solo baja al perder a un amigo, pareja o aliado, o al pasar tiempo sin nadie cerca.
+- **Más vida en el mapa**: la gente busca a sus amigos, quien comparte zona casi siempre interactúa y quien se asienta levanta bases por su cuenta.
 - **Gráficas** (pestaña del panel): favoritos para ganar con su probabilidad y por qué (nivel, armas, objetos, salud, ánimo, aliados, bajas, rasgos, casa, zona), cómo han cambiado las probabilidades a lo largo de la partida, supervivientes por fase y quién lleva más bajas.
 - **Mapa interactivo**: al pasar el ratón (o tocar) un jugador aparece al instante su ficha (equipo, zona, nivel, ánimo, salud, rasgos, pareja y objetos) y se resaltan los suyos; también hay ficha para zonas, bases y tumbas.
 - Menú de ajustes: relaciones, memoria, romance (no / distinto género / libre), drama, letalidad, cómo se llevan al empezar y relaciones de partida (parejas, amigos, familia, rivales).

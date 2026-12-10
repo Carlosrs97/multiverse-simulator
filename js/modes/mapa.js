@@ -19,7 +19,7 @@ export const BIOMES = {
   caves:    { c: "#45404f", n: L("Cuevas", "Caves") }
 };
 // Nombres propios por bioma (ES, EN). Si se acaban, se numeran.
-const NAMES = {
+const DEFAULT_NAMES = {
   forest: [["Bosque Sombrío","Shadow Wood"],["Pinar","Pine Wood"],["Arboleda Vieja","Old Grove"],["Robledal","Oak Grove"],["Bosque Musgoso","Mossy Woods"],["Hayedo","Beech Wood"],["Bosque Quemado","Burnt Woods"],["Espesura","Thicket"],["Bosque Alto","Tall Woods"],["Sotobosque","Underwood"]],
   meadow: [["Pradera Alta","High Meadow"],["Campo Abierto","Open Field"],["Llanura Dorada","Golden Plain"],["Prado Verde","Green Pasture"],["Colinas Suaves","Rolling Hills"],["Campo de Flores","Flower Field"],["Vega","Lowland"],["Pastizal","Grassland"]],
   lake: [["Lago Plateado","Silver Lake"],["Lago Hondo","Deep Lake"],["Laguna Azul","Blue Lagoon"],["Orilla Norte","North Shore"],["Bahía Tranquila","Still Bay"],["Islote","Islet"],["Cascada","Waterfall"],["Ensenada","Inlet"]],
@@ -32,7 +32,7 @@ const NAMES = {
 const BIO_W = { forest: 3, meadow: 2, mountain: 2, lake: 1.2, swamp: 1, ruins: 1.5, desert: 1, caves: 1 };
 
 // Mapa por regiones: semillas de bioma y cada casilla toma la más cercana.
-export function genMap(n) {
+export function genMap(n, NAMES = DEFAULT_NAMES) {
   // El tamaño crece con la gente: unos dos o tres jugadores por casilla al empezar.
   const [w, h] = n <= 6 ? [3, 3] : n <= 10 ? [4, 3] : n <= 16 ? [4, 4] : n <= 24 ? [5, 4] : n <= 36 ? [6, 5] : n <= 52 ? [7, 5] : n <= 72 ? [8, 6] : [9, 7];
   const ids = Object.keys(BIOMES), tot = ids.reduce((s, k) => s + BIO_W[k], 0);
@@ -244,7 +244,25 @@ const OWN = [
   T("d",1,"{A} se mete en {Z} sin mirar el mapa y sale de la tormenta por error.","{A} wanders into {Z} without checking the map and steps out of the storm by accident.",{kind:"stupid",k:[0],w:0.4}),
   T("d",1,"{A} se asoma demasiado a la sima de {Z} \"para ver el fondo\". Lo ve.","{A} leans too far over the chasm in {Z} \"to see the bottom\". {A:they} sees it.",{bio:["caves","mountain"],kind:"stupid",k:[0],w:0.5}),
   T("d",1,"{A} intenta cruzar {Z} saltando de nenúfar en nenúfar.","{A} tries to cross {Z} hopping from lily pad to lily pad.",{bio:["lake","swamp"],kind:"stupid",k:[0],w:0.5}),
-  T("d",1,"{A} toca el botón rojo de un búnker de {Z}.","{A} presses the red button in a bunker in {Z}.",{bio:["ruins"],kind:"stupid",k:[0],w:0.5})
+  T("d",1,"{A} toca el botón rojo de un búnker de {Z}.","{A} presses the red button in a bunker in {Z}.",{bio:["ruins"],kind:"stupid",k:[0],w:0.5}),
+  // ---- encuentros: quien coincide en una zona casi siempre acaba interactuando ----
+  T("dn",2,"{A} y {B} coinciden en {Z}. Tras un momento de tensión, comparten la hoguera.","{A} and {B} run into each other in {Z}. After a tense moment, they share the fire.",{w:2,req:(X,a,b)=>!X.sameSide(a,b)&&X.avg(a,b)>-30,fx:(X,a,b)=>X.both(a,b,12)}),
+  T("dn",2,"{A} sorprende a {B} en {Z}, pero le deja ir con una advertencia.","{A} catches {B} off guard in {Z}, but lets {B:them} go with a warning.",{w:1.5,req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>{X.add(b,a,15);X.add(a,b,-5)}}),
+  T("dn",2,"{A} y {B} se reparten {Z} sin pelear: cada uno en una orilla.","{A} and {B} split {Z} between them without fighting: each on one side.",{w:1.2,req:(X,a,b)=>!X.sameSide(a,b)}),
+  T("dn",2,"{A} y {B} intercambian noticias en {Z}: dónde hay agua, quién anda cerca.","{A} and {B} trade news in {Z}: where there's water, who's around.",{w:1.5,req:(X,a,b)=>X.avg(a,b)>-20,fx:(X,a,b)=>X.both(a,b,8),xp:[0,1]}),
+  T("dn",2,"{A} y {B} se pelean por un rincón de {Z}. Acaba con un ojo morado.","{A} and {B} fight over a corner of {Z}. It ends with a black eye.",{w:1.5,wound:[1],hurt:true,req:(X,a,b)=>!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-25)}),
+  T("dn",2,"{A} le salva el pellejo a {B} en {Z} sin pedir nada a cambio.","{A} saves {B}'s skin in {Z} without asking for anything in return.",{w:1,fx:(X,a,b)=>{X.add(b,a,40);X.mem(b,"saved",{b:a})}}),
+  T("dn",2,"{A} y {B} se unen en {Z}: juntos tienen más posibilidades.","{A} and {B} team up in {Z}: together they stand a better chance.",{w:1.6,al:"form",req:(X,a,b)=>!X.teams&&!X.sameSide(a,b)&&X.avg(a,b)>=10}),
+  T("dn",2,"{A} se cuela en el campamento de {B} en {Z} y le roba la comida.","{A} sneaks into {B}'s camp in {Z} and steals the food.",{w:1.2,req:(X,a,b)=>!X.sameSide(a,b)&&X.item(b,"food"),fx:(X,a,b)=>{X.take(b,a,"food");X.add(b,a,-30)}}),
+  T("dn",3,"{A}, {B} y {C} se refugian juntos de la lluvia en {Z} y acaban riéndose.","{A}, {B} and {C} shelter from the rain together in {Z} and end up laughing.",{w:1.2,fx:(X,a,b,c)=>{X.both(a,b,8);X.both(b,c,8);X.both(a,c,8)}}),
+  T("dn",3,"{A} hace de mediador entre {B} y {C} en {Z}. Funciona, por ahora.","{A} mediates between {B} and {C} in {Z}. It works, for now.",{w:1,req:(X,a,b,c)=>c&&X.avg(b,c)<0,fx:(X,a,b,c)=>{X.both(b,c,20);X.add(b,a,10);X.add(c,a,10)}}),
+  T("dn",2,"{A} reta a {B} a una carrera por {Z}. Gana {A} y se queda con el premio.","{A} challenges {B} to a race across {Z}. {A} wins and takes the prize.",{w:0.8,req:(X,a,b)=>X.avg(a,b)>-10&&b.inv.length>0,fx:(X,a,b)=>{const it=b.inv[0];X.take(b,a,it)}}),
+  T("n",2,"{A} y {B} se quedan despiertos en {Z} contándose su vida.","{A} and {B} stay up in {Z} telling each other their life stories.",{w:1.4,req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,15)}),
+  T("dn",2,"{A} enseña a {B} los secretos de {Z}.","{A} shows {B} the secrets of {Z}.",{xp:[1],req:(X,a,b)=>X.avg(a,b)>10,fx:(X,a,b)=>X.add(b,a,10)}),
+  T("dn",2,"{A} encuentra a {B} herid{B:o} en {Z} y le cura.","{A} finds {B} hurt in {Z} and patches {B:them} up.",{needWound:false,heal:[1],req:(X,a,b)=>X.wounded(b)&&X.avg(a,b)>-20,fx:(X,a,b)=>X.add(b,a,30)}),
+  T("dn",2,"{A} y {B} se juegan quién se queda en {Z} a cara o cruz. Pierde {B} y se va.","{A} and {B} flip a coin for who stays in {Z}. {B} loses and leaves.",{w:0.8,kind:"comic"}),
+  T("dn",2,"{A} y {B} se encuentran en {Z} y descubren que les une el odio a la misma persona.","{A} and {B} meet in {Z} and find they hate the same person.",{w:0.8,fx:(X,a,b)=>X.both(a,b,18)}),
+  T("dn",2,"{A} encuentra la base de {B} vacía en {Z} y deja una nota: \"Te estoy vigilando\".","{A} finds {B}'s base empty in {Z} and leaves a note: \"I'm watching you\".",{w:0.8,kind:"comic",req:(X,a,b)=>X.rivalBase(a)&&!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-15)})
 ];
 
 // Eventos globales: no hay fases fijas, pero el mapa puede sorprender en cualquier momento.
@@ -272,6 +290,7 @@ const GLOBALS = [
 
 export const mapa = {
   id: "mapa",
+  hidden: true, // se juega desde la Arena (con el mapa activado)
   T: [...reused, ...OWN],
   items: arena.items,
   pack: arena.pack,
@@ -279,12 +298,15 @@ export const mapa = {
   genMap,
   biomes: BIOMES,
   globals: GLOBALS,
+  autoBase: {
+    solo: L("{A} decide quedarse en {Z} y levanta un refugio.", "{A} decides to stay in {Z} and builds a shelter."),
+    group: L("{A} y los suyos se instalan en {Z} y levantan una base.", "{A} and {A:their} group settle in {Z} and put up a base.")
+  },
   baseShelter: L("{A} aguanta lo peor a cubierto en su base de {Z}.", "{A} rides out the worst under cover at {A:their} base in {Z}."),
   baseSafe: L("El peligro ronda {Z}, pero {A} está a salvo dentro de su base.", "Danger prowls {Z}, but {A} is safe inside {A:their} base."),
   teams: true,
   survival: true,
   minGroups: 2,
-  experimental: true,
   ramp: 0.035,
   sizes: [1, 2, 3, 4],
   defSize: 1,

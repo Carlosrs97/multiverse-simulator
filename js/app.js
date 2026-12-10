@@ -30,7 +30,9 @@ const S = Object.assign(
   { lang: "es", mode: "arena", sound: true, cast: sampleCast(), sizes: {}, houses: [], cfg: {} },
   (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })()
 );
-if (!MODES[S.mode]) S.mode = "arena";
+// El antiguo "Mapa abierto" ahora es la Arena con el mapa activado.
+if (S.mode === "mapa") { S.mode = "arena"; S.cfg = { ...(S.cfg || {}), map: true }; }
+if (!MODES[S.mode] || MODES[S.mode].hidden) S.mode = "arena";
 S.cfg = { ...DEFAULT_CFG, ...S.cfg, links: (S.cfg && S.cfg.links) || [] };
 // La letalidad por defecto pasó a ser baja: quien no la había cambiado a propósito, la recibe.
 if (!S.cfgV) { S.cfgV = 2; if (S.cfg.lethal === "normal") S.cfg.lethal = "low"; }
@@ -91,7 +93,7 @@ const ICONS = {
   casas: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#2a0f16"/><path d="M14 42l-2-20 11 9 9-15 9 15 11-9-2 20z" fill="#d8344d"/><rect x="14" y="44" width="36" height="6" rx="2" fill="#e3c88f"/><circle cx="32" cy="16" r="3" fill="#e3c88f"/></svg>'
 };
 function renderModes() {
-  $("modes").innerHTML = Object.values(MODES).map((m) =>
+  $("modes").innerHTML = Object.values(MODES).filter((m) => !m.hidden).map((m) =>
     `<button type="button" class="mode" role="radio" aria-checked="${m.id === S.mode}" data-m="${m.id}" style="--c:${m.color}">${ICONS[m.id] || ""}<b>${m.name[S.lang]}${m.experimental ? ` <em class="exp">${esc(tx("experimental"))}</em>` : ""}</b><span>${m.desc[S.lang]}</span></button>`).join("");
 }
 function renderSizes() {
@@ -164,6 +166,7 @@ function renderCfg() {
   const opt = (sel) => names.map((n) => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
   const links = S.cfg.links.filter((l) => names.includes(l.a) && names.includes(l.b));
   $("cfgBody").innerHTML = `
+    ${M().mapVariant ? `<div class="cfgrow"><div><b>${esc(tx("cfgMap"))}</b><small>${esc(tx("cfgMapHint"))}</small></div>${seg("map", [[true, c.on], [false, c.off]])}</div>` : ""}
     <div class="cfgrow"><div><b>${esc(tx("cfgMood"))}</b><small>${esc(tx("cfgMoodHint"))}</small></div>${seg("mood", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow${S.cfg.mood ? "" : " off"}"><div><b>${esc(tx("cfgDespair"))}</b><small>${esc(tx("cfgDespairHint"))}</small></div>${seg("despair", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgSurv"))}</b><small>${esc(tx("cfgSurvHint"))}</small></div>${seg("survival", [[true, c.on], [false, c.off]])}</div>
@@ -202,7 +205,7 @@ const snapshotSetup = (photos = true) => JSON.parse(JSON.stringify({
 }));
 function applySetup(d) {
   if (!d || !Array.isArray(d.cast)) throw new Error("bad");
-  S.mode = MODES[d.mode] ? d.mode : "arena";
+  S.mode = d.mode === "mapa" ? "arena" : MODES[d.mode] && !MODES[d.mode].hidden ? d.mode : "arena";
   S.sizes = d.sizes && typeof d.sizes === "object" ? d.sizes : {};
   S.houses = Array.isArray(d.houses) ? d.houses.map((h) => String(h || "").slice(0, 18)) : [];
   S.cfg = { ...DEFAULT_CFG, ...(d.cfg || {}), links: Array.isArray(d.cfg?.links) ? d.cfg.links : [] };
@@ -270,6 +273,8 @@ let game = null, idx = -1, timer = null, houses = [], tab = "people", openMem = 
 const isHead = (st) => st.type === "phase" || st.type === "recap" || st.type === "win";
 const P = (id) => game.P[id];
 const GM = () => MODES[game.mode];
+// Nombre del "cierre" del mapa según el universo (tormenta o Invierno).
+const stormTx = (k, n) => { const o = game && GM().storm; if (!o) return tx({ lbl: "stormLbl", inStorm: "inStorm", brief: "briefStorm" }[k], n); const v = o[k]; return (typeof v === "function" ? v(n) : v)[S.lang]; };
 const gName = (g) => GM().groupName(g, houses)[S.lang];
 const who = (ids, x) => { const o = {}; ids.forEach((id, i) => { o["ABCD"[i]] = P(id); }); if (x != null) o.X = P(x); return o; };
 const zoneName = (z) => (game && game.map && z != null ? game.map.zones[z].name[S.lang] : "");
@@ -365,7 +370,7 @@ function briefHTML(st) {
   if (en) out.push(tx("briefGrudge", nm(P(en[0])), nm(P(en[1]))));
   if (game.map) {
     const [cx, cy, r] = s.m.st, safe = game.map.zones.filter((z) => Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r).length;
-    if (idx > 0) out.push(tx("briefStorm", safe));
+    if (idx > 0) out.push(stormTx("brief", safe));
     const bs = s.m.b.filter((b) => b[3]).length;
     if (bs) out.push(tx("briefBases", bs));
   }
@@ -495,7 +500,7 @@ function buildMap() {
     <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>
     <g id="mapDots">${dots}</g></g></svg>
     <div class="mtip" id="mapTip" hidden></div>
-    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(tx("stormLbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span><span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span><span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
   bindMapHover();
 }
@@ -524,7 +529,7 @@ function mapTipHTML(target) {
     const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st;
     const here = game.P.filter((p) => s.p[p.id][0] && s.m.z[p.id] === i);
     const inside = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r;
-    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(tx("inStorm"))}</small>${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
+    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
   }
   return null;
 }
@@ -606,11 +611,13 @@ function updateMap() {
     return ps.slice(0, 8).map((p, k) => `<g class="grave" transform="translate(${Z.x * 100 + 92 - (k % 8) * 10} ${Z.y * 100 + 26})"><path d="M-3.5 0V-6a3.5 3.5 0 0 1 7 0V0Z" fill="#c9ced8" stroke="#0b0d12" stroke-width="1"/><title>${esc(tx("graveOf", p.name))}</title></g>`).join("");
   }).join("");
   const perZone = {};
-  $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner]) => {
+  $("mapBases").innerHTML = m.b.map(([id, z, members, alive, owner, castle]) => {
     const Z = game.map.zones[z], k = (perZone[z] = (perZone[z] || 0) + 1) - 1;
     const x = Z.x * 100 + 14 + k * 20, y = Z.y * 100 + 36;
-    const names = members.map((i) => P(i).name).join(", ");
-    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="M-10 2 L0 -9 L10 2 V10 H-10 Z" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(tx(alive ? "baseOf" : "baseRuin", names))}</title></g>`;
+    const names = castle ? gName(owner) : members.map((i) => P(i).name).join(", ");
+    const shape = castle ? "M-11 10 V-4 H-8 V-8 H-5 V-4 H-2 V-8 H2 V-4 H5 V-8 H8 V-4 H11 V10 Z" : "M-10 2 L0 -9 L10 2 V10 H-10 Z";
+    const title = castle ? `${GM().castleName[S.lang]} · ${names}` : tx(alive ? "baseOf" : "baseRuin", names);
+    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="${shape}" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(title)}</title></g>`;
   }).join("");
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";
   const hl = $("mapHl");
@@ -808,7 +815,9 @@ function toggleAuto() { if (timer) return stopAuto(); advance(); timer = setInte
 function startGame(cast) {
   stopAuto();
   houses = S.houses.slice(); openMem = null;
-  game = simulate(M(), cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE });
+  // Con el mapa activado, cada universo se juega en su versión con mapa.
+  const PM = S.cfg.map !== false && M().mapVariant ? MODES[M().mapVariant] : M();
+  game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE });
   idx = -1; $("toast").textContent = "";
   buildMap();
   $("setup").hidden = $("startbar").hidden = true;

@@ -19,7 +19,7 @@ export const T = (ph, n, es, en, o = {}) => ({
   side: o.side === true ? "all" : o.side || null, wound: o.wound || [], heal: o.heal || [], needWound: !!o.needWound, eat: o.eat || [], drink: o.drink || [], bio: o.bio || null, req: o.req || null, fx: o.fx || null, contest: o.contest || null, pref: o.pref || null, kind: o.kind || null
 });
 
-export const DEFAULT_CFG = { mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
+export const DEFAULT_CFG = { map: true, mood: true, despair: true, survival: true, traits: true, rel: true, romance: "free", drama: "mid", memory: true, lethal: "low", start: "group", links: [] };
 export const MAX_LV = 10;
 const MAX_INV = 6;
 // Agua y comida se acumulan (hasta 4 de cada); el resto de objetos, uno de cada.
@@ -65,11 +65,21 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     const r0 = Math.max(...MAP.zones.map((_, z) => dist(zc(z), c))) + 60;
     storm = { cx: c.x, cy: c.y, r: r0, r0 };
     // Se cae en paracaídas: cada equipo (o cada persona sola) en una zona al azar.
-    const spot = new Map();
+    const spot = new Map(), used = new Set();
     for (const p of P) {
-      const key = size > 1 && M.teams ? "g" + p.g : "p" + p.id;
-      if (!spot.has(key)) spot.set(key, ri(MAP.zones.length));
+      const key = (size > 1 && M.teams) || M.houses ? "g" + p.g : "p" + p.id;
+      if (!spot.has(key)) {
+        // Cada casa (o equipo) empieza en una zona distinta mientras haya sitio.
+        const free = MAP.zones.map((_, i) => i).filter((i) => !used.has(i) && MAP.zones[i].bio !== "lake");
+        const z = free.length ? free[ri(free.length)] : ri(MAP.zones.length);
+        used.add(z); spot.set(key, z);
+      }
       p.z = spot.get(key);
+    }
+    // En la guerra de casas, cada casa tiene su castillo.
+    if (M.castles) for (let g = 0; g < nG; g++) {
+      const ms = P.filter((p) => p.g === g);
+      if (ms.length) bases.push({ id: nextBase++, z: ms[0].z, members: ms.map((p) => p.id), alive: true, color: g, castle: true });
     }
   }
   const inStorm = (z, margin = 0) => dist(zc(z), { x: storm.cx, y: storm.cy }) <= storm.r - margin;
@@ -96,7 +106,8 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
   const relPool = REL.filter((t) => cfg.romance !== "off" || !t.love);
 
   // ---- estado de ánimo (0 = desesperación, 100 = euforia) ----
-  const MOOD_MEM = { cheated: -28, crush: 4, affair: 10, humiliated: -12, betrayed: -25, robbed: -8, attacked: -6, saved: 12, love: 15, rejected: -15, breakup: -22, jealous: -12, sacrificed: -10, avenged: 15, mourned: 6 };
+  // El ánimo solo cae por perder a alguien (muerte, ruptura, traición de un amigo) o por la soledad.
+  const MOOD_MEM = { cheated: -28, crush: 4, affair: 10, betrayed: -25, saved: 12, love: 15, rejected: -15, breakup: -22, sacrificed: -10, avenged: 15, mourned: 6 };
   function moodBy(p, d) {
     if (!cfg.mood || !d || !p.alive) return;
     if (d < 0 && (p.traits.includes("kind") || p.traits.includes("romantic"))) d *= 1.2;
@@ -165,7 +176,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood)]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
-    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
+    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
     hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
   });
   const allied = (a, b) => a.al != null && a.al === b.al;
@@ -228,7 +239,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
     leave(v); v.al = wasAl; // se recuerda su alianza un momento para quien la llore
     v.alive = false; v.fell = ph.t;
     ev.k.push(v.id); dead.push(v.id); order.push(v.id);
-    if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); moodBy(killer, has(killer, "kind") ? -12 : has(killer, "aggressive") ? 6 : -4); }
+    if (killer && killer.alive) { for (const it of v.inv) if (give(killer, it)) ev.loot.push(it); X.lv(killer, 1, true); if (has(killer, "aggressive")) moodBy(killer, 6); }
     v.inv = [];
     if (M.houses) X.stat(v, "army", -4);
     if (cfg.rel) for (const p of alive()) {
@@ -381,7 +392,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
 
   // Al empezar cada fase: las heridas sin tratar empeoran, el hambre y la sed suben,
   // y quien está en estado crítico puede morir. Solo se cuentan los cambios importantes.
-  const SV = extra.surv || null;
+  const SV = extra.surv ? { ...extra.surv, ...(M.surv || {}) } : null;
   function upkeep(ph, dead) {
     if (!SV || (!cfg.survival && !MAP && !cfg.mood)) return;
     const food = !!M.survival && cfg.survival, evs = [];
@@ -433,17 +444,19 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
         if (Math.random() < 0.3 + 0.1 * p.wounds) { say(SV.stormDie, "die", 3); continue; }
         p.wounds = Math.min(3, p.wounds + 1); say(SV.stormHurt, "worse", 2);
       }
-      // Ánimo: la compañía de quien quieres levanta; la soledad, el hambre y el dolor hunden.
+      // Ánimo: solo lo hunden las pérdidas (al morir alguien querido) y pasar tiempo sin nadie cerca.
+      // La compañía de quien quieres lo levanta; estar con gente, aunque no sean amigos, lo va recuperando.
       if (cfg.mood && MT.sad) {
         const near = (q) => q !== p && q.alive && (!MAP || q.z === p.z);
         const company = alive().filter((q) => near(q) && (sameSide(p, q) || p.partner === q.id || R[p.id][q.id] >= 50));
+        const anyone = MAP ? alive().some(near) : alive().some((q) => q !== p && (sameSide(p, q) || R[p.id][q.id] >= 50));
         const before = p.mood;
-        if (company.length) p.mood = Math.min(90, p.mood + 6 + (company.some((q) => q.id === p.partner) ? 4 : 0));
-        else p.mood -= MAP || !alive().some((q) => q !== p && (sameSide(p, q) || R[p.id][q.id] >= 50)) ? 4 : 1;
-        if (cond(p) >= 2) p.mood -= 3;
+        if (company.length) { p.lonely = 0; p.mood = Math.min(90, p.mood + 6 + (company.some((q) => q.id === p.partner) ? 4 : 0)); }
+        else if (anyone) { p.lonely = 0; if (p.mood < 55) p.mood += 2; }
+        else { p.lonely = (p.lonely || 0) + 1; if (p.lonely >= 2) p.mood -= has(p, "cowardly") || has(p, "charismatic") ? 6 : 4; }
         p.mood = Math.max(0, Math.min(100, p.mood));
         if (company.length && before < 40 && p.mood >= 40) evs.push({ p, q: company[0], text: MT.lifted, kind: "lift", pri: 1 });
-        if (!company.length && before >= 45 && p.mood < 45 && MAP) say(MT.lonely, "sad", 0);
+        if (p.lonely === 2 && MAP) say(MT.lonely, "sad", 0);
         if (p.mood < 30 && !p.warned.m) { p.warned.m = 1; say(MT.sad, "sad", 1); }
         if (p.mood >= 40) p.warned.m = 0;
         // Al límite: alguien cercano puede sostenerle; si no hay nadie, puede dejar de luchar.
@@ -500,25 +513,41 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
     storm.r = Math.max(70, storm.r - storm.r0 * 0.075);
     const groups = new Map();
     for (const p of alive()) { const k = p.z + "|" + sideKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
-    const moved = [];
+    const moved = [], autoBuilt = [];
     for (const g of groups.values()) {
       const z = g[0].z, nb = MAP.adj[z], c = { x: storm.cx, y: storm.cy };
       let to = z;
+      const foes = M.houses ? alive().filter((q) => X.hs(g[0], q) === "war") : [];
       if (!inStorm(z, 20)) to = nb.slice().sort((a, b) => dist(zc(a), c) - dist(zc(b), c))[0];
-      else if (!(baseHere(g[0]) && Math.random() < 0.9) && Math.random() < 0.55) {
+      else if (foes.length && Math.random() < 0.45) {
+        // En guerra, el ejército marcha hacia la casa enemiga más cercana.
+        const tz = foes.map((q) => q.z).sort((a, b) => dist(zc(a), zc(z)) - dist(zc(b), zc(z)))[0];
+        if (tz !== z) { const st = nb.filter((x) => inStorm(x, 10)).sort((a, b) => dist(zc(a), zc(tz)) - dist(zc(b), zc(tz)))[0]; if (st != null) to = st; }
+      }
+      else if (!(baseHere(g[0]) && Math.random() < 0.9) && Math.random() < (alive().some((q) => q.z === z && !g.includes(q)) ? 0.35 : 0.75)) {
         const thirsty = g.some((p) => p.thirst >= 2 && !p.inv.includes("water")), hungry = g.some((p) => p.hunger >= 2);
         const bold = g.some((p) => has(p, "aggressive"));
         const opts = nb.filter((x) => inStorm(x, 10)).map((x) => {
           const b = MAP.zones[x].bio; let w = 1;
           if (thirsty && (b === "lake" || b === "swamp")) w *= 4;
           if (hungry && (b === "forest" || b === "meadow")) w *= 2.5;
-          const people = alive().filter((q) => q.z === x).length;
-          w *= bold ? 1 + people : people > 3 ? 0.6 : 1;
+          // Se tiende a ir donde hay amigos o aliados; los agresivos buscan gente; casi nadie quiere ir solo a un sitio vacío.
+          const there = alive().filter((q) => q.z === x), friends = there.filter((q) => sameSide(g[0], q) || R[g[0].id][q.id] >= 40).length;
+          w *= (1 + friends * 1.5) * (bold ? 1 + there.length : there.length > 4 ? 0.7 : 1 + there.length * 0.6);
+          if (has(g[0], "cowardly") && there.length > friends) w *= 0.5;
           return [x, w];
         });
         if (opts.length) { let tot = opts.reduce((s, o) => s + o[1], 0) * Math.random(); for (const [x, w] of opts) { tot -= w; if (tot <= 0) { to = x; break; } } }
       }
       if (to !== z) { g.forEach((p) => { p.z = to; }); moved.push([g, !inStorm(z, 20)]); }
+      // Quien se queda en un sitio seguro puede instalarse y levantar una base.
+      else if (M.autoBase && inStorm(z, 70) && !bases.some((b) => b.alive && b.z === z && baseOwner(b, g[0])) && bases.filter((b) => b.alive).length < Math.max(3, alive().length / 2) && Math.random() < (g.length > 1 ? 0.3 : 0.12)) {
+        const b = { id: nextBase++, z, members: g.map((p) => p.id), alive: true, color: g[0].g };
+        bases.push(b);
+        const ev = cur = base(g.slice(0, 4), g.length > 1 ? M.autoBase.group : M.autoBase.solo);
+        ev.kind = "base"; ev.z = z; ev.base = ["up", b.id];
+        autoBuilt.push(ev); cur = null;
+      }
     }
     // Se cuentan unos pocos movimientos para que la historia no se llene de viajes.
     moved.sort((a, b) => Number(b[1]) - Number(a[1]) || b[0].length - a[0].length);
@@ -528,6 +557,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
       steps.push({ type: "ev", ev, left: alive().length, s: snap() });
       cur = null;
     }
+    for (const ev of autoBuilt.slice(0, 2)) steps.push({ type: "ev", ev, left: alive().length, s: snap() });
   }
   function globalEvent(ph, dead, r) {
     if (!MAP || !M.globals || r < 2 || Math.random() > 0.3 + r * 0.02) return;
@@ -694,7 +724,15 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
       steps.push({ type: "phase", t: ph.t, ph: ph.id, left: alive().length, s: snap() });
       forceRupture();
       const dead = [];
-      if (!firstPhase) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead); }
+      if (!firstPhase && !ph.gather) { moveAll(); upkeep(ph, dead); globalEvent(ph, dead, r); finale(ph, dead); }
+      // Una reunión (la boda): todo el mundo acude al mismo sitio y después vuelve a casa.
+      const homes = new Map();
+      if (ph.gather && MAP) {
+        const cs = bases.filter((b) => b.castle && b.alive && inStorm(b.z, 20));
+        const z = cs.length ? pick(cs).z : alive()[0].z;
+        for (const p of alive()) { homes.set(p, p.z); p.z = z; }
+        if (M.gatherText) { const ev = cur = base(alive().slice(0, 4), M.gatherText); ev.kind = "travel"; ev.z = z; steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; }
+      }
       firstPhase = false;
       const lethal = Math.min(0.92, (ph.l + (r - 1) * M.ramp) * lethalMul);
       let pool = shuffle(alive());
@@ -703,14 +741,17 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
         if (!firstPhase && finale(ph, dead)) break;
         const a = pool[0], nAlive = alive().length;
         // En el mapa solo pueden interactuar quienes comparten zona.
-        const near = MAP ? pool.filter((p) => p.z === a.z) : pool;
+        const near = MAP && !ph.gather ? pool.filter((p) => p.z === a.z) : pool;
+        // Casas en el mapa: la diplomacia y las intrigas sin violencia llegan por cuervo; lo físico, solo en persona.
+        const far = (t) => M.houses && MAP && !t.k.length && !t.wound.length && !t.hurt && !t.steal && !t.rel;
+        const crowdMul = (t) => traitMul(a)(t) * (MAP && near.length > 1 && t.n >= 2 ? 4 : 1);
         let ev = memoryEvent(a, near, lethal, ph, dead), act = null;
         if (ev) { pool = pool.filter((p) => !ev.ids.includes(p.id)); if (MAP) ev.z = a.z; }
         else {
           const before = new Map();
           let t = null;
           // 1) evento de relaciones, según el nivel de drama
-          if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1)) {
+          if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1) * (MAP && near.length > 1 ? 2 : 1)) {
             const bioR = MAP ? MAP.zones[a.z].bio : null;
             const fits = (t) => t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bioR));
             for (const c of weighted(relPool.filter(fits), traitMul(a))) { act = chooseReq(c, near); if (act) { t = c; break; } }
@@ -718,12 +759,12 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
           // 2) evento propio del universo
           if (!t) {
             const bio = MAP ? MAP.zones[a.z].bio : null;
-            const fits = (t) => t.ph.includes(ph.id) && t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bio)) &&
+            const fits = (t) => t.ph.includes(ph.id) && t.n <= (far(t) ? pool.length : near.length) && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bio)) &&
               (!t.need || a.inv.includes(t.need)) && (!t.needWound || a.wounds > 0) && (!(t.al === "break" || t.ally) || a.al != null || (t.ally && TEAMS && !M.houses));
             const fatal = Math.random() < actorLethal(a, lethal);
-            let cands = weighted(M.T.filter((t) => fits(t) && (t.k.length > 0) === fatal), traitMul(a));
-            if (!cands.length) cands = weighted(M.T.filter(fits), traitMul(a));
-            for (const c of cands) { act = pickActors(c, near); if (act) { t = c; break; } }
+            let cands = weighted(M.T.filter((t) => fits(t) && (t.k.length > 0) === fatal), crowdMul);
+            if (!cands.length) cands = weighted(M.T.filter(fits), crowdMul);
+            for (const c of cands) { act = pickActors(c, far(c) ? pool : near); if (act) { t = c; break; } }
           }
           if (!t) { pool.shift(); continue; }
           pool = pool.filter((p) => !act.includes(p));
@@ -808,7 +849,7 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
             if (was !== now) {
               const kind = now || (was === "couple" ? "split" : "neutral");
               ev.rel.push([x.id, y.id, kind]);
-              const d = { couple: 20, friend: 8, enemy: -5, split: -20 }[kind] || 0;
+              const d = { couple: 20, friend: 8, split: -20 }[kind] || 0;
               moodBy(x, d); moodBy(y, d);
             }
           }
@@ -817,6 +858,10 @@ const FORAGE = { lake: [0.85, 0.4], swamp: [0.65, 0.3], forest: [0.5, 0.5], mead
         cur = null;
       }
       pending.push(...dead);
+      if (homes.size && !over()) {
+        for (const [p, z] of homes) if (p.alive) p.z = z;
+        if (M.homeText) { const ev = cur = base(alive().slice(0, 4), M.homeText); ev.kind = "travel"; ev.z = alive()[0].z; steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; }
+      }
       if (ph.recap || over()) {
         const s = snap(), left = alive().length;
         steps.push({ type: "recap", t: M.recap, ids: pending.slice(), left, s });

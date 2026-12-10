@@ -187,7 +187,7 @@ export const casas = {
   minGroups: 2,
   color: "#d8344d",
   name: L("Guerra de Casas", "War of Houses"),
-  desc: L("Casas con ejército, oro y diplomacia que pactan, se traicionan y se declaran la guerra por el Trono de Ceniza.", "Houses with armies, gold and diplomacy that ally, betray and wage war for the Ash Throne."),
+  desc: L("Cada casa con su castillo en un reino al azar: ejércitos que marchan, asedios, pactos, traiciones y el Invierno que avanza, por el Trono de Ceniza.", "Each house with its castle in a random realm: marching armies, sieges, pacts, betrayals and the advancing Winter, for the Ash Throne."),
   sizeLabel: L("Miembros por casa", "Members per house"),
   groupName: (g, names) => {
     const n = (names && names[g]) || HOUSES[g % HOUSES.length];

@@ -312,7 +312,7 @@ export const arena = {
   defSize: 2,
   color: "#ff5a2c",
   name: L("La Arena", "The Arena"),
-  desc: L("Inventario, alianzas y distritos que juegan en equipo: pactos y tramas hasta que solo quede uno.", "Gear, alliances and districts playing as teams: pacts and plots until only one is left."),
+  desc: L("Un mapa al azar con zonas, bases y una tormenta que se cierra. Inventario, alianzas y distritos en equipo hasta que solo quede uno.", "A random map with zones, bases and a closing storm. Gear, alliances and districts as teams until only one is left."),
   sizeLabel: L("Tributos por distrito (equipo)", "Tributes per district (team)"),
   groupName: (g) => L(`Distrito ${g + 1}`, `District ${g + 1}`),
   phases(r) {

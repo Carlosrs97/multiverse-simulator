@@ -3,7 +3,11 @@
 import { arena } from "./arena.js";
 import { casas } from "./casas.js";
 import { mapa } from "./mapa.js";
+import { casasMapa } from "./casas-mapa.js";
 
-export const MODES = { arena, casas, mapa };
+// Cada universo puede tener su versión con mapa (se activa en Ajustes → Mapa).
+arena.mapVariant = "mapa";
+casas.mapVariant = "casasMapa";
+export const MODES = { arena, casas, mapa, casasMapa };
 export { REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT } from "./relations.js";
 export { FINALE } from "./finale.js";
