@@ -65,7 +65,8 @@ export function genMap(n, NAMES = DEFAULT_NAMES, opts = {}) {
   });
   // Comunidades de supervivientes (solo si el universo las pide): en zonas de tierra, separadas.
   if (opts.communities) {
-    const cand = zones.map((z, i) => i).filter((i) => !["lake", "swamp"].includes(zones[i].bio)).sort(() => Math.random() - 0.5);
+    const cand = zones.map((z, i) => i).filter((i) => !["lake", "swamp"].includes(zones[i].bio));
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
     const picked = [];
     for (const i of cand) { if (picked.length >= opts.communities) break; if (picked.every((j) => Math.abs(zones[i].x - zones[j].x) + Math.abs(zones[i].y - zones[j].y) > 2)) picked.push(i); }
     picked.forEach((i, k) => { const [es, en] = opts.commNames[k % opts.commNames.length]; zones[i].comm = true; zones[i].name = L(es, en); });

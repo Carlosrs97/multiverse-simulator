@@ -577,3 +577,6 @@ button.mem:hover,button.mem.open{background:var(--bg2)}
 .new .bbar i.now{animation:drain 1.1s ease .3s both}
 @keyframes drain{from{width:var(--from,100%)}}
 .bside small{font:700 11px Inter,system-ui;color:var(--mute)}
+
+.desp-tag{color:#6fc2ff}
+.ev.desperate{border-color:rgba(111,194,255,.4)}

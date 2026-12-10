@@ -148,6 +148,21 @@ export const MEMORY_TEXT = {
 
 // Supervivencia: hambre, sed y heridas que empeoran.
 export const SURVIVAL_TEXT = {
+  // Desesperación por agua o comida.
+  desp: {
+    begW: L("{A}, muert{A:o} de sed, le suplica agua a {B}. {B} comparte su cantimplora.", "{A}, dying of thirst, begs {B} for water. {B} shares the canteen."),
+    begF: L("{A}, muert{A:o} de hambre, le pide algo de comer a {B}. {B} le da parte de lo suyo.", "{A}, starving, asks {B} for something to eat. {B} hands over part of the food."),
+    begNo: L("{A} le suplica a {B} que comparta sus provisiones. {B} le da la espalda.", "{A} begs {B} to share supplies. {B} turns away."),
+    stealW: L("Desesperad{A:o} por la sed, {A} le roba una botella de agua a {B} sin que se dé cuenta.", "Desperate with thirst, {A} steals a bottle of water from {B} unnoticed."),
+    stealF: L("El hambre puede con {A}: le roba la comida a {B} mientras duerme.", "Hunger gets the better of {A}: {A:they} steals {B}'s food while {B:they} sleeps."),
+    caught: L("{A} intenta robarle las provisiones a {B}, pero {B} le pilla y le da una paliza.", "{A} tries to steal {B}'s supplies, but {B} catches {A:them} and beats {A:them} up."),
+    fightW: L("Loc{A:o} de sed, {A} se lanza contra {B} y le arranca la cantimplora.", "Crazed with thirst, {A} jumps {B} and rips the canteen away."),
+    fightF: L("El hambre vuelve salvaje a {A}: ataca a {B} y le quita la comida.", "Hunger makes {A} savage: {A:they} attacks {B} and takes the food."),
+    killW: L("{A} lleva días sin beber. Mata a {B} por su agua.", "{A} hasn't had a drink in days. {A:they} kills {B} for the water."),
+    killF: L("{A} lleva días sin comer. Mata a {B} por un puñado de comida.", "{A} hasn't eaten in days. {A:they} kills {B} for a handful of food."),
+    fail: L("{A} intenta quitarle las provisiones a {B}, pero está demasiado débil: {B} le aparta de un golpe.", "{A} tries to take {B}'s supplies, but is too weak: {B} knocks {A:them} away."),
+    failKill: L("{B}, sin fuerzas por el hambre y la sed, intenta asaltar a {A}. {A} se defiende y acaba con {B:them}.", "{B}, weak with hunger and thirst, tries to rob {A}. {A} fights back and kills {B:them}.")
+  },
   forageWater: L("{A} encuentra agua limpia y llena una botella más.", "{A} finds clean water and fills another bottle."),
   forageFood: L("{A} consigue algo de comida y la guarda para después.", "{A} gathers some food and saves it for later."),
   poolWater: L("{A} reparte parte de su agua con {B}.", "{A} shares some of {A:their} water with {B}."),

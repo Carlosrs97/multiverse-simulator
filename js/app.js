@@ -317,6 +317,7 @@ function evHTML(st, fresh) {
     !ev.out.k.length && !ev.out.hurt.length && ev.ids.length && !["drop", "rain", "harvest", "heat", "surge", "winterSurge"].includes(ev.gid) ? `<span class="tag out-s">${icon("star")}<span>${esc(tx("outNone"))}</span></span>` : ""
   ] : [];
   const ztags = [
+    ev.kind === "desperate" ? `<span class="tag desp-tag">${icon("water")}<span>${esc(tx("despTag"))}</span></span>` : "",
     ev.land ? `<span class="tag" style="color:${ev.land[1] >= 0 ? houseColor(ev.land[1]) : "var(--mute)"}">${icon("base")}<span>${esc(ev.land[1] >= 0 ? tx("landTag", zoneName(ev.land[0]), gName(ev.land[1])) : tx("landLost", zoneName(ev.land[0])))}</span></span>` : "",
     ev.wk ? `<span class="tag z-tag">${icon("sword")}<span>${esc(tx("wkTag", ev.wk))}</span></span>` : "",
     ev.kind === "bite" || (ev.bite && ev.bite.length) ? `<span class="tag z-bite">${icon("broken")}<span>${esc(tx("biteTag"))}</span></span>` : "",

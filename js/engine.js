@@ -384,7 +384,13 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     if (t.same || t.kind === "betray") m *= has(a, "treacherous") ? 5 : has(a, "loyal") ? 0 : 1;
     if (t.al === "break") m *= has(a, "treacherous") ? 3 : has(a, "loyal") ? 0 : 1;
     if (t.steal || (t.need === "rope" && t.k.length)) m *= has(a, "cunning") ? 2.5 : 1;
-    if (t.k.length && t.k.includes(0) && !t.by.length) m *= (has(a, "clumsy") ? 2.5 : has(a, "lucky") ? 0.4 : 1) * (1 + cond(a) * 0.5);
+    if (t.k.length && t.k.includes(0) && !t.by.length) m *= (has(a, "clumsy") ? 2.5 : has(a, "lucky") ? 0.4 : has(a, "wise") ? 0.5 : 1) * (1 + cond(a) * 0.5);
+    // Carismático: hace alianzas con facilidad. Ambicioso: busca botín y, cuando quedan pocos, rompe pactos
+    // y va a por los demás. Sabio: evita los accidentes, sabe curar y encontrar recursos.
+    if (t.al === "form") m *= has(a, "charismatic") ? 2.5 : has(a, "vengeful") ? 0.7 : 1;
+    if (t.get.length || t.steal) m *= has(a, "ambitious") ? 1.6 : 1;
+    if (t.heal && t.heal.length) m *= has(a, "wise") ? 1.8 : 1;
+    if (has(a, "ambitious") && alive().length <= Math.max(4, P.length * 0.35) && (t.same || t.al === "break" || t.kind === "betray" || (t.k.length && t.by.includes(0)))) m *= 2.2;
     if (t.needWound) m *= a.wounds;
     if (t.k.length && t.by.includes(0)) m *= has(a, "aggressive") ? 1.6 : has(a, "cowardly") || has(a, "kind") ? 0.5 : 1;
     if (t.xp && t.xp.length) m *= has(a, "wise") || has(a, "ambitious") ? 1.8 : 1;
@@ -397,6 +403,50 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
 
   const base = (act, text) => ({ t: text, ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
   const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
+
+  // Desesperación por agua o comida. Quien la padece suplica (amable o si hay confianza), roba (astuto)
+  // o ataca (agresivo, sobre todo) a quien tiene lo que le falta. Puede salirle muy mal.
+  function desperation(a, near, lethal, ph, dead) {
+    const DT = SV && SV.desp;
+    if (!DT || !cfg.survival || !M.survival) return null;
+    const need = a.thirst >= 2 && !a.inv.includes("water") ? "water" : a.hunger >= 3 && !a.inv.includes("food") ? "food" : null;
+    if (!need) return null;
+    const marks = near.slice(1).filter((b) => b.inv.includes(need) && canFight(a, b));
+    if (!marks.length) return null;
+    const urge = (need === "water" ? a.thirst - 1 : a.hunger - 2) * 0.25 * (has(a, "aggressive") ? 1.6 : 1) * (has(a, "kind") ? 0.5 : 1) * (has(a, "cowardly") ? 0.6 : 1) * (has(a, "ambitious") ? 1.2 : 1);
+    if (Math.random() > Math.min(0.75, urge)) return null;
+    const b = marks.sort((x, y) => y.inv.filter((i) => i === need).length - x.inv.filter((i) => i === need).length)[0];
+    const W = need === "water";
+    const take = () => { b.inv.splice(b.inv.indexOf(need), 1); give(a, need); if (W) a.thirst = 0; else a.hunger = 0; };
+    const done = (ev) => { ev.kind = "desperate"; if (MAP) ev.z = a.z; steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null; return ev.ids; };
+    // Suplicar: amables, o si hay confianza.
+    if (has(a, "kind") || R[a.id][b.id] >= 25) {
+      const yes = has(b, "kind") || R[b.id][a.id] >= 10 || b.inv.filter((i) => i === need).length >= 3;
+      const ev = cur = base([a, b], yes ? (W ? DT.begW : DT.begF) : DT.begNo);
+      if (yes) { take(); X.add(a, b, 25); } else X.add(a, b, -20);
+      return done(ev);
+    }
+    // Robar: astutos.
+    if (has(a, "cunning") && Math.random() < 0.7) {
+      const ok = Math.random() < 0.65;
+      const ev = cur = base([a, b], ok ? (W ? DT.stealW : DT.stealF) : DT.caught);
+      if (ok) { take(); X.add(b, a, -35); } else { a.wounds = Math.min(3, a.wounds + 1); X.add(b, a, -30); }
+      return done(ev);
+    }
+    // Atacar.
+    const win = Math.random() < winChance(a, b) + (has(a, "aggressive") ? 0.08 : 0);
+    if (win) {
+      const lethalHit = alive().length > 2 && !over() && Math.random() < Math.min(0.7, lethal * 2.2);
+      const ev = cur = base([a, b], lethalHit ? (W ? DT.killW : DT.killF) : (W ? DT.fightW : DT.fightF));
+      if (lethalHit) { for (const it of b.inv.filter((i) => i === need)) give(a, it); if (W) a.thirst = 0; else a.hunger = 0; kill(b, a, ph, ev, dead); a.kills++; }
+      else { take(); b.wounds = Math.min(3, b.wounds + 1); X.add(b, a, -45); X.mem(b, "attacked", { b: a }); }
+      return done(ev);
+    }
+    const dies = alive().length > 2 && !over() && Math.random() < 0.3;
+    const ev = cur = base([b, a], dies ? DT.failKill : DT.fail);
+    if (dies) { kill(a, b, ph, ev, dead); b.kills++; } else { a.wounds = Math.min(3, a.wounds + 1); X.add(b, a, -30); }
+    return done(ev);
+  }
 
   // Eventos que salen de la memoria: llorar a alguien o vengarse (puede salir mal).
   function memoryEvent(a, pool, lethal, ph, dead) {
@@ -465,7 +515,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         p.thirst += (p.inv.includes("water") ? 0.5 : 0.75) * (bio === "desert" ? 1.5 : 1) * (atBase ? 0.5 : 1);
         p.hunger += 0.5 * (atBase ? 0.5 : 1);
         // Buscar agua y comida: es fácil encontrar algo, sobre todo con buen terreno o desde la base.
-        const [fw, ff] = FORAGE[bio] || [0.45, 0.35], boost = atBase ? 1.5 : 1;
+        const [fw, ff] = FORAGE[bio] || [0.45, 0.35], boost = (atBase ? 1.5 : 1) * (has(p, "wise") ? 1.3 : 1);
         if (Math.random() < fw * boost && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
         if (Math.random() < ff * boost && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
         if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
@@ -972,6 +1022,9 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         // Casas en el mapa: la diplomacia y las intrigas sin violencia llegan por cuervo; lo físico, solo en persona.
         const far = (t) => M.houses && MAP && !t.k.length && !t.wound.length && !t.hurt && !t.steal && !t.rel;
         const crowdMul = (t) => traitMul(a)(t) * (MAP && near.length > 1 && t.n >= 2 ? 4 : 1);
+        // Necesidad: con mucha sed o hambre y sin provisiones, se va a por quien sí las tiene.
+        const dz = desperation(a, near, lethal, ph, dead);
+        if (dz) { pool = pool.filter((p) => !dz.includes(p.id)); continue; }
         let ev = memoryEvent(a, near, lethal, ph, dead), act = null;
         if (ev) { pool = pool.filter((p) => !ev.ids.includes(p.id)); if (MAP) ev.z = a.z; }
         else {
@@ -1026,11 +1079,14 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
           }
           if (ESC && t.k.length === 1 && !t.rel) {
             const v = act[t.k[0]], k = t.by.length ? act[t.by[0]] : null;
-            const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0);
+            // Carismático: a veces convence a quien iba a matarle de que le deje vivir.
+            const talk = k && has(v, "charismatic") && ESC.talked && !has(k, "aggressive") ? 0.25 : 0;
+            const p = (has(v, "lucky") ? 0.45 : 0) + (has(v, "cunning") ? 0.2 : 0) + talk;
             if (p && Math.random() < p) {
               const esc = k ? [k, v] : [v];
-              ev = cur = base(esc, k ? ESC.attack : ESC.alone);
-              ev.kind = "escape"; ev.trait = [v.id, has(v, "lucky") ? "lucky" : "cunning"]; if (MAP) ev.z = v.z;
+              const byTalk = talk && Math.random() < talk / p;
+              ev = cur = base(esc, byTalk ? ESC.talked : k ? ESC.attack : ESC.alone);
+              ev.kind = "escape"; ev.trait = [v.id, byTalk ? "charismatic" : has(v, "lucky") ? "lucky" : "cunning"]; if (MAP) ev.z = v.z;
               if (k && cfg.rel) { X.add(v, k, -45); X.mem(v, "attacked", { b: k }); }
               steps.push({ type: "ev", ev, left: alive().length, s: snap() });
               cur = null;
