@@ -8,7 +8,7 @@ import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
 const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
 const sampleCast = () => SAMPLE.map(([name, gender]) => ({ name, gender, img: null, traits: [] }));
 const ALLY_COLORS = ["#4fb0ff","#7ed46b","#c78bff","#ffd23f","#ff7ab6","#4ee0c8","#ff9f43","#a3b1ff"];
-const GLOBAL_ICON = { herd: "users", fire: "torch", bomb: "explosives", heli: "base", radio: "scroll", night: "broken", blizzard: "sleepingbag", plague: "medkit", dragon: "grudge", bandits: "sword", harvest: "food", flood: "water", winterSurge: "globe", cold: "sleepingbag", meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
+const GLOBAL_ICON = { winter: "sleepingbag", swarm: "users", herd: "users", fire: "torch", bomb: "explosives", heli: "base", radio: "scroll", night: "broken", blizzard: "sleepingbag", plague: "medkit", dragon: "grudge", bandits: "sword", harvest: "food", flood: "water", winterSurge: "globe", cold: "sleepingbag", meteor: "grudge", fog: "globe", heat: "globe", rain: "water", drop: "base", quake: "broken", beasts: "sword", surge: "globe" };
 const HOUSE_STYLE = { war: ["#ff4b3a", "sword"], ally: ["#5fd38a", "link"], none: ["#9fc3ff", "scroll"] };
 const STAT_STYLE = { army: ["#ff8a5c", "sword"], wealth: ["#ffd23f", "coin"], diplo: ["#9fc3ff", "scroll"] };
 const REL_STYLE = { couple: ["#ff5fa2", "heart"], friend: ["#5fd38a", "users"], enemy: ["#ff4b3a", "grudge"], split: ["#c78bff", "heartbreak"], neutral: ["#98a2b6", "link"] };
@@ -399,8 +399,7 @@ function briefHTML(st) {
   const en = s.r.filter((r) => r[2] === "enemy").sort((a, b) => a[3] - b[3])[0];
   if (en) out.push(tx("briefGrudge", nm(P(en[0])), nm(P(en[1]))));
   if (game.map) {
-    const [cx, cy, r] = s.m.st, safe = game.map.zones.filter((z) => Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r).length;
-    if (idx > 0) out.push(stormTx("brief", safe));
+    if (s.m.st && idx > 0) { const [cx, cy, r] = s.m.st, safe = game.map.zones.filter((z) => Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r).length; out.push(stormTx("brief", safe)); }
     const bs = s.m.b.filter((b) => b[3]).length;
     if (bs) out.push(tx("briefBases", bs));
   }
@@ -533,10 +532,10 @@ function buildMap() {
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
     <g clip-path="url(#mapClip)">${zones}<g id="mapTerr"></g><path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
-    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/></g></svg>
+    <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g>${GM().noStorm ? "" : `<rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>`}</g></svg>
     <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g><g id="mapArmies">${armies}</g><g id="mapBattle"></g></svg></div>
     <div class="mtip" id="mapTip" hidden></div>
-    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}${GM().territory ? `<span><i class="lterr"></i>${esc(tx("terrLbl"))}</span>` : ""}${M2.zones.some((z) => z.comm) ? `<span><i class="lcomm"></i>${esc(tx("commLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}${GM().noStorm ? "" : `<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span>`}<span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}${GM().territory ? `<span><i class="lterr"></i>${esc(tx("terrLbl"))}</span>` : ""}${M2.zones.some((z) => z.comm) ? `<span><i class="lcomm"></i>${esc(tx("commLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
   bindMapHover();
 }
@@ -570,7 +569,7 @@ function mapTipHTML(target) {
   if (g) return `<b>${esc(g.querySelector("title")?.textContent || "")}</b>`;
   const zg = target.closest(".zone");
   if (zg) {
-    const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st;
+    const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st || [0, 0, 1e9];
     const here = game.P.filter((p) => s.p[p.id][0] && s.m.z[p.id] === i);
     const ws = (s.m.w || []).filter((w) => w[0] === i), wr = ws.filter((w) => w[1] >= 0).map((w) => P(w[1]).name);
     const own = s.m.t ? s.m.t[i] : null;
@@ -616,9 +615,12 @@ function bindMapHover() {
 function updateMap() {
   if (!game.map || idx < 0) return;
   const st = game.steps[idx], s = st.s, m = s.m, bio = GM().biomes;
-  const [cx, cy, r, rn] = m.st;
-  const circ = (id, rad) => { const c = $(id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", rad); c.style.cx = cx + "px"; c.style.cy = cy + "px"; c.style.r = rad + "px"; };
-  circ("stHole", r); circ("stRing", r); circ("stNext", rn ?? r);
+  // Sin tormenta (Casas, Zombis), todo el mapa cuenta como zona segura.
+  const [cx, cy, r, rn] = m.st || [0, 0, 1e9, 1e9];
+  if (m.st) {
+    const circ = (id, rad) => { const c = $(id); c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", rad); c.style.cx = cx + "px"; c.style.cy = cy + "px"; c.style.r = rad + "px"; };
+    circ("stHole", r); circ("stRing", r); circ("stNext", rn ?? r);
+  }
   const byZone = {}, graves = {};
   game.P.forEach((p) => { const z = m.z[p.id]; if (s.p[p.id][0]) (byZone[z] = byZone[z] || []).push(p); else (graves[z] = graves[z] || []).push(p); });
   // Cada uno ocupa su propio sitio dentro de la zona (fijo mientras no se mueva de zona);
@@ -739,7 +741,7 @@ function strength(p, s) {
   f.allies = game.P.filter((q) => q !== p && s.p[q.id][0] && ((al != null && s.p[q.id][2] === al) || (game.teams && !game.houses && q.g === p.g) || partner === q.id)).length * 0.6;
   if (game.houses && s.h) { const h = s.h[p.g]; f.house = h[0] / 20 + h[1] / 45 + h[2] / 45; }
   if (game.map && s.m) {
-    const z = game.map.zones[s.m.z[p.id]], [cx, cy, r] = s.m.st;
+    const z = game.map.zones[s.m.z[p.id]], [cx, cy, r] = s.m.st || [0, 0, 1e9];
     f.zone = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r ? 0.8 : -2;
     if (s.m.b.some((b) => b[3] && b[1] === s.m.z[p.id] && b[2].includes(p.id))) f.zone += 1;
   }

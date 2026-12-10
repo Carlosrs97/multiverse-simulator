@@ -215,8 +215,8 @@ const GLOBALS = [
     fx: ({ all }) => all.forEach((p) => { p.thirst = 0; }) },
   { id: "night", w: 0.8, needPeople: true, t: L("Noche sin luna en {Z}: los caminantes salen de todas partes.", "Moonless night in {Z}: walkers come out of everywhere."),
     fx: ({ here, safe, spawnW, z }) => { spawnW(z, 4); here.forEach((p) => { if (!safe(p) && Math.random() < 0.35) p.wounds = Math.min(3, p.wounds + 1); }); } },
-  { id: "surge", w: 0.8, all: true, t: L("La gran horda avanza más rápido de lo previsto.", "The great horde advances faster than expected."),
-    fx: ({ storm }) => { storm.r = Math.max(70, storm.r - storm.r0 * 0.1); } }
+  { id: "swarm", w: 0.8, needPeople: true, t: L("Cientos de caminantes salen del metro y llenan {Z}.", "Hundreds of walkers pour out of the subway and fill {Z}."),
+    fx: ({ spawnW, z }) => spawnW(z, 8) }
 ];
 
 export const zombis = {
@@ -225,6 +225,7 @@ export const zombis = {
   items: Z_ITEMS,
   pack: ["water", "food", "knife", "medkit", "torch", "bow", "rope", "binoculars"],
   map: true,
+  noStorm: true, // el cierre del mapa solo existe en la Arena; aquí aprietan los caminantes
   zombies: true,
   genMap: (n) => { const cells = n <= 10 ? 12 : n <= 24 ? 20 : 35; return genMap(n, NAMES, { weights: WEIGHTS, first: "city", communities: Math.max(1, Math.round(cells / 11)), commNames: COMM_NAMES }); },
   biomes: BIOMES,
@@ -253,7 +254,7 @@ export const zombis = {
   travelText: {
     solo: L("{A} se mueve con cuidado hasta {Z}.", "{A} carefully makes {A:their} way to {Z}."),
     group: L("{A} y su grupo se trasladan a {Z}.", "{A} and {A:their} group move to {Z}."),
-    flee: L("{A} huye de la gran horda hacia {Z}.", "{A} flees the great horde towards {Z}.")
+    flee: L("{A} huye de los caminantes hacia {Z}.", "{A} flees the walkers towards {Z}.")
   },
   autoBase: {
     solo: L("{A} se atrinchera en {Z} y monta un refugio.", "{A} holes up in {Z} and sets up a shelter."),

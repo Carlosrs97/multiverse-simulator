@@ -66,8 +66,8 @@ const OWN = [
   T("w",2,"Los aldeanos de {Z} esconden a {A} de los soldados de {B}.","The villagers of {Z} hide {A} from {B}'s soldiers.",{req:(X,a,b)=>X.ownsHere(a)&&!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-5)}),
 
   // ---- invierno ----
-  T("c",1,"El Invierno se acerca a {Z}: {A} manda llenar los graneros.","Winter approaches {Z}: {A} orders the granaries filled.",{fx:(X,a)=>X.stat(a,"wealth",-4)}),
-  T("w",1,"{A} lleva a sus tropas lejos del frío antes de que el Invierno las alcance.","{A} leads the troops away from the cold before Winter catches them.",{xp:[0]})
+  T("c",1,"El invierno se acerca a {Z}: {A} manda llenar los graneros.","Winter approaches {Z}: {A} orders the granaries filled.",{fx:(X,a)=>X.stat(a,"wealth",-4)}),
+  T("w",1,"{A} lleva a sus tropas a cuarteles de invierno antes de que llegue el frío.","{A} takes the troops into winter quarters before the cold arrives.",{xp:[0]})
 ];
 
 const GLOBALS = [
@@ -83,8 +83,8 @@ const GLOBALS = [
     fx: ({ all }) => all.forEach((p) => { p.hunger = 0; }) },
   { id: "flood", w: 0.7, needPeople: true, t: L("El río se desborda en {Z}.", "The river floods {Z}."),
     fx: ({ here, safe }) => here.forEach((p) => { if (!safe(p) && Math.random() < 0.4) p.wounds = Math.min(3, p.wounds + 1); }) },
-  { id: "winterSurge", w: 0.8, all: true, t: L("El Invierno avanza más rápido de lo previsto.", "Winter advances faster than expected."),
-    fx: ({ storm }) => { storm.r = Math.max(70, storm.r - storm.r0 * 0.1); } }
+  { id: "winter", w: 0.9, all: true, t: L("Un invierno crudo azota el reino: los ejércitos sufren.", "A harsh winter strikes the realm: the armies suffer."),
+    fx: ({ all, safe }) => all.forEach((p) => { if (!safe(p) && Math.random() < 0.25) p.wounds = Math.min(3, p.wounds + 1); }) }
 ];
 
 export const casasMapa = {
@@ -93,6 +93,7 @@ export const casasMapa = {
   hidden: true, // se juega desde Guerra de Casas (con el mapa activado)
   T: [...casas.T, ...OWN],
   map: true,
+  noStorm: true, // el cierre del mapa solo existe en la Arena
   castles: true,
   genMap: (n) => genMap(Math.max(n, 10), NAMES),
   biomes: BIOMES,

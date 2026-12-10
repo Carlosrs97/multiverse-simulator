@@ -199,7 +199,7 @@ export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
     p: P.map((p) => [p.alive ? 1 : 0, p.kills, p.al, p.inv.slice(), p.partner, p.lv, p.wounds, Math.floor(p.hunger), Math.floor(p.thirst), cond(p), Math.round(p.mood), p.bitten || 0, !p.alive && walkers.some((w) => w.alive && w.of === p.id) ? 1 : 0, p.immune ? 1 : 0]),
     r: relSnap(),
     h: M.houses ? H.map((h) => [h.army, h.wealth, h.diplo]) : null,
-    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), w: walkers.filter((w) => w.alive).map((w) => [w.z, w.of == null ? -1 : w.of]), t: M.territory ? terr.slice() : null, st: [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
+    m: MAP ? { z: P.map((p) => p.z), b: bases.map((b) => [b.id, b.z, b.members.slice(), b.alive ? 1 : 0, b.color, b.castle ? 1 : 0]), w: walkers.filter((w) => w.alive).map((w) => [w.z, w.of == null ? -1 : w.of]), t: M.territory ? terr.slice() : null, st: M.noStorm ? null : [Math.round(storm.cx), Math.round(storm.cy), Math.round(storm.r), Math.round(Math.max(70, storm.r - storm.r0 * 0.075))] } : null,
     hs: TEAMS ? [...HS].map(([k, s]) => [...k.split("-").map(Number), s]).filter(([a, b]) => aliveHouses().includes(a) && aliveHouses().includes(b)) : null
   });
   const allied = (a, b) => a.al != null && a.al === b.al;
@@ -558,7 +558,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   const sideKey = (p) => (TEAMS ? "g" + p.g : p.al != null ? "a" + p.al : "p" + p.id);
   function moveAll() {
     if (!MAP) return;
-    storm.r = Math.max(70, storm.r - storm.r0 * 0.075);
+    // El cierre del mapa (la tormenta) solo existe en la Arena.
+    if (!M.noStorm) storm.r = Math.max(70, storm.r - storm.r0 * 0.075);
     const groups = new Map();
     for (const p of alive()) { const k = p.z + "|" + sideKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
     const moved = [], autoBuilt = [];
