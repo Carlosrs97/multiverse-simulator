@@ -64,7 +64,7 @@ const illness = {
     }
     // Crisis: se supera o no.
     const live = 0.55 + (c.has(p, "strong") ? 0.15 : 0) + (c.has(p, "lucky") ? 0.15 : 0) - (c.lethal - 1) * 0.4;
-    if (chance(live) || c.alive().length <= 2) return { text: dz(k, "Cuando nadie daba nada por {A:them}, {A} supera la $. Está débil, pero vivo.", "When no one gave {A:them} a chance, {A} beats the $. Weak, but alive."), kind: "relief", end: true };
+    if (chance(live) || c.alive().length <= 2) return { text: dz(k, "Cuando nadie daba nada por {A:el}, {A} supera la $. Está débil, pero viv{A:o}.", "When no one gave {A:them} a chance, {A} beats the $. Weak, but alive."), kind: "relief", end: true };
     return { text: dz(k, "La $ acaba con {A}.", "The $ kills {A}."), kill: [p], kind: "starve", end: true };
   }
 };

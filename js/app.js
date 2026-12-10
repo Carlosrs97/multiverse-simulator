@@ -17,8 +17,10 @@ const GENDERS = ["m", "f", "x"];
 const MAX = 48;
 // Concordancia de género para las fichas {A:o}, {A:their}…
 const G = {
-  es: { o: { m: "o", f: "a", x: "e" }, el: { m: "él", f: "ella", x: "elle" } },
-  en: { their: { m: "his", f: "her", x: "their" }, them: { m: "him", f: "her", x: "them" }, they: { m: "he", f: "she", x: "they" }, themselves: { m: "himself", f: "herself", x: "themselves" } }
+  es: { o: { m: "o", f: "a", x: "e" }, el: { m: "él", f: "ella", x: "elle" },
+    // Por si algún texto en español usa una forma inglesa: se traduce a algo que encaja tras preposición.
+    them: { m: "él", f: "ella", x: "elle" }, they: { m: "él", f: "ella", x: "elle" }, their: { m: "su", f: "su", x: "su" }, themselves: { m: "sí mismo", f: "sí misma", x: "sí misme" }, theirs: { m: "suyo", f: "suyo", x: "suyo" } },
+  en: { theirs: { m: "his", f: "hers", x: "theirs" }, o: { m: "", f: "", x: "" }, el: { m: "him", f: "her", x: "them" }, their: { m: "his", f: "her", x: "their" }, them: { m: "him", f: "her", x: "them" }, they: { m: "he", f: "she", x: "they" }, themselves: { m: "himself", f: "herself", x: "themselves" } }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -348,7 +350,6 @@ function evHTML(st, fresh) {
     ev.plan && COMP.STRATS[ev.plan[1]] ? `<span class="tag plan-tag" style="color:${COMP.STRATS[ev.plan[1]].c}">${icon("scroll")}<span>${esc(tx("planTag", COMP.STRATS[ev.plan[1]][S.lang]))}</span></span>` : "",
     ev.saver != null ? `<span class="tag" style="color:#5fd38a">${icon("shield")}<span>${esc(tx("savedTag", P(ev.saver).name))}</span></span>` : "",
     ev.kind === "rare" ? `<span class="tag comic-tag rare-tag">${icon("star")}<span>${esc(tx("rareTag"))}</span></span>` : "",
-    ev.arc && ARC_NAMES[ev.arc] ? `<span class="tag arc-tag"><span>${esc(tx("arcTag", ARC_NAMES[ev.arc][S.lang]))}</span></span>` : "",
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
     ev.kind === "stupid" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("stupidTag"))}</span></span>` : "",
     ...ev.loot.map((k) => itemTag(k, tx("loots"))),
