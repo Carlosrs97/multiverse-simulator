@@ -50,6 +50,21 @@ const OWN = [
   T("w",2,"{A} y {B} se cruzan con sus ejércitos en {Z}, se miden… y deciden no luchar hoy.","{A} and {B} meet with their armies in {Z}, size each other up… and decide not to fight today.",{w:1.2}),
   T("w",2,"Los exploradores de {A} descubren el campamento de {B} en {Z}.","{A}'s scouts uncover {B}'s camp in {Z}.",{xp:[0],req:(X,a,b)=>!X.sameSide(a,b)}),
   T("w",3,"{A} y {B} atrapan a {C} entre dos fuegos en {Z}.","{A} and {B} trap {C} between two fires in {Z}.",{k:[2],by:[0,1],side:[[0,1]]}),
+  // ---- territorio ----
+  T("c",2,"{A} vende a {hB} unas tierras fronterizas para llenar las arcas de {hA}.","{A} sells border lands to {hB} to fill {hA}'s coffers.",{w:1.6,req:(X,a,b)=>X.lands(a)>2&&!X.sameSide(a,b)&&X.H(b).wealth>=25,fx:(X,a,b)=>{if(X.cede(a,b)){X.stat(a,"wealth",14);X.stat(b,"wealth",-14)}},kind:"land"}),
+  T("c",2,"Un matrimonio concertado entre {A} y {B}: {hA} entrega tierras como dote.","An arranged marriage between {A} and {B}: {hA} hands over lands as a dowry.",{w:1,req:(X,a,b)=>X.lands(a)>2&&!X.sameSide(a,b)&&X.hs(a,b)!=="war",fx:(X,a,b)=>{X.cede(a,b);X.setHs(a,b,"ally");X.both(a,b,30)},kind:"land"}),
+  T("c",2,"{A} firma la paz con {hB} a cambio de unas tierras.","{A} makes peace with {hB} in exchange for some lands.",{w:2,req:(X,a,b)=>X.hs(a,b)==="war"&&X.H(a).army<X.H(b).army&&X.lands(a)>1,fx:(X,a,b)=>{if(X.cede(a,b))X.setHs(a,b,"none")},kind:"land"}),
+  T("c",2,"{A} reclama ante la corte unas tierras de {hB}. Se las conceden.","{A} lays claim before the court to lands of {hB}. They're granted.",{w:0.8,req:(X,a,b)=>X.lands(b)>2&&X.H(a).diplo>X.H(b).diplo,fx:(X,a,b)=>{X.cede(b,a);X.add(b,a,-25)},kind:"land"}),
+  T("c",1,"{A} reparte tierras entre sus vasallos: {hA} gana lealtad.","{A} grants lands to vassals: {hA} gains loyalty.",{req:(X,a)=>X.lands(a)>3,fx:(X,a)=>{X.stat(a,"army",6);X.stat(a,"diplo",4)}}),
+  T("c",1,"Los campesinos de {hA} se rebelan: {A} pierde el control de una comarca.","{hA}'s peasants rebel: {A} loses control of a region.",{w:0.8,req:(X,a)=>X.lands(a)>2&&X.H(a).wealth<35,fx:(X,a)=>X.loseLand(a),kind:"land"}),
+  T("c",1,"{A} construye una atalaya en la frontera de {hA}.","{A} builds a watchtower on {hA}'s border.",{req:(X,a)=>X.lands(a)>1,xp:[0],fx:(X,a)=>X.stat(a,"army",4)}),
+  T("w",1,"{A} planta el estandarte de {hA} en {Z}: ahora es suya.","{A} plants {hA}'s banner in {Z}: it's theirs now.",{w:2,req:(X,a)=>X.neutralHere(a),fx:(X,a)=>X.claim(a),kind:"land"}),
+  T("w",2,"{A} arrebata {Z} a {hB} tras derrotar a {B}.","{A} takes {Z} from {hB} after defeating {B}.",{w:2.5,req:(X,a,b)=>X.hs(a,b)==="war"&&X.landHere(a)===b.g,wound:[1],xp:[0],fx:(X,a)=>X.claim(a),kind:"land"}),
+  T("w",2,"{A} defiende {Z}, tierra de {hA}, y {B} tiene que retirarse.","{A} defends {Z}, land of {hA}, and {B} has to retreat.",{w:2,req:(X,a,b)=>X.ownsHere(a)&&!X.sameSide(a,b),wound:[1]}),
+  T("w",1,"{A} quema las cosechas de {Z} para que {hB} no las aproveche.","{A} burns the crops of {Z} so the enemy can't use them.",{req:(X,a)=>X.enemyLandHere(a),fx:(X,a)=>X.stat(a,"diplo",-4)}),
+  T("w",1,"{A} saquea {Z} y vuelve con un buen botín.","{A} plunders {Z} and returns with rich spoils.",{w:1.5,req:(X,a)=>X.enemyLandHere(a),fx:(X,a)=>X.stat(a,"wealth",10)}),
+  T("w",2,"Los aldeanos de {Z} esconden a {A} de los soldados de {B}.","The villagers of {Z} hide {A} from {B}'s soldiers.",{req:(X,a,b)=>X.ownsHere(a)&&!X.sameSide(a,b),fx:(X,a,b)=>X.add(b,a,-5)}),
+
   // ---- invierno ----
   T("c",1,"El Invierno se acerca a {Z}: {A} manda llenar los graneros.","Winter approaches {Z}: {A} orders the granaries filled.",{fx:(X,a)=>X.stat(a,"wealth",-4)}),
   T("w",1,"{A} lleva a sus tropas lejos del frío antes de que el Invierno las alcance.","{A} leads the troops away from the cold before Winter catches them.",{xp:[0]})
@@ -102,6 +117,27 @@ export const casasMapa = {
     lbl: L("Invierno", "Winter"),
     inStorm: L("bajo el Invierno", "under the Winter"),
     brief: (n) => (n <= 1 ? L("El Invierno lo ha cubierto casi todo: queda una sola tierra a salvo.", "Winter has covered almost everything: a single safe land remains.") : L(`El Invierno avanza: quedan ${n} tierras a salvo.`, `Winter advances: ${n} safe lands remain.`))
+  },
+  territory: true,
+  battleText: {
+    intro: [
+      L("Los cuernos de guerra resuenan en {Z}: el ejército de {hA}, con {A} al frente, avanza contra el de {hB}, liderado por {B}.", "War horns echo across {Z}: {hA}'s army, led by {A}, advances on {hB}'s, led by {B}."),
+      L("En {Z}, dos ejércitos se miran a través del campo. {A} alza el estandarte de {hA}; {B}, el de {hB}.", "In {Z}, two armies face each other across the field. {A} raises {hA}'s banner; {B}, {hB}'s."),
+      L("Amanece sobre {Z} y los ejércitos de {hA} y {hB} forman en línea. {A} y {B} cabalgan al frente.", "Dawn breaks over {Z} as {hA}'s and {hB}'s armies form their lines. {A} and {B} ride at the front.")
+    ],
+    win: [
+      L("La batalla de {Z} dura todo el día. Al caer la noche, {A} y {hA} siguen en pie; {B} se retira con lo que queda de {hB}.", "The battle of {Z} lasts all day. At nightfall, {A} and {hA} still stand; {B} withdraws with what's left of {hB}."),
+      L("Choque de acero en {Z}: {A} rompe el flanco de {hB} y {B} tiene que ordenar la retirada.", "Steel clashes in {Z}: {A} breaks {hB}'s flank and {B} has to order the retreat."),
+      L("{A} resiste la carga de {hB} en {Z} y contraataca. El campo es de {hA}.", "{A} withstands {hB}'s charge in {Z} and strikes back. The field belongs to {hA}.")
+    ],
+    rout: [
+      L("¡Desbandada en {Z}! La caballería de {hA}, con {A} en cabeza, arrasa al ejército de {hB}. {B} huye a duras penas.", "A rout in {Z}! {hA}'s cavalry, with {A} at its head, crushes {hB}'s army. {B} barely escapes."),
+      L("Masacre en {Z}: el ejército de {hB} se desmorona ante {A}. Los cuervos tendrán festín.", "Slaughter in {Z}: {hB}'s army collapses before {A}. The crows will feast.")
+    ]
+  },
+  landText: {
+    claim: L("{A} toma {Z} para {hA}: tierras sin señor que ahora tienen dueño.", "{A} takes {Z} for {hA}: masterless lands that now have an owner."),
+    conquer: L("{A} conquista {Z} para {hA}. Nadie de la casa rival estaba allí para defenderla.", "{A} conquers {Z} for {hA}. No one from the rival house was there to defend it.")
   },
   castleName: L("Castillo", "Castle"),
   gatherText: L("Todas las casas acuden a la boda en {Z}.", "Every house travels to the wedding in {Z}."),

@@ -49,6 +49,7 @@ function shadeHex(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = (c) => Math.round(Math.max(0, Math.min(255, k >= 0 ? c + (255 - c) * k : c * (1 + k))));
   return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => f(c).toString(16).padStart(2, "0")).join("");
 }
+const houseColor = (g) => `hsl(${(g * 47 + 20) % 360} 60% 55%)`;
 const hue = (s) => { let h = 0; for (const c of s || "?") h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initials = (s) => (s || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 function av(p, { dead = false, al = null } = {}) {
@@ -56,7 +57,7 @@ function av(p, { dead = false, al = null } = {}) {
   const ring = al != null ? ` ring" style="--al:${ALLY_COLORS[al % 8]};${bg}` : `" style="${bg}`;
   return `<span class="av${dead ? " dead" : ""}${ring}" title="${esc(p.name)}" aria-hidden="true">${p.img ? "" : esc(initials(p.name))}</span>`;
 }
-const sigil = (g) => `<span class="sigil" style="background:hsl(${(g * 47 + (S.mode === "casas" ? 340 : 20)) % 360} 55% 38%)">${g + 1}</span>`;
+const sigil = (g) => `<span class="sigil" style="background:hsl(${(g * 47 + 20) % 360} 55% 38%)">${g + 1}</span>`;
 const groupName = (g, houses = S.houses) => M().groupName(g, houses)[S.lang];
 // Rellena {A}…{D}, {X}, {hA} y las fichas de género.
 function fillText(str, who, house) {
@@ -86,6 +87,7 @@ function healthHTML(p, t) {
   const bits = [];
   // Necesidades en palabras (no con iconos de objetos, para no confundirlas con lo que lleva encima).
   const nd = tx("needs");
+  if (t[13]) bits.push(`<span class="need" style="--hc:#7fe0ff">${esc(nd.immune)}</span>`);
   if (t[11]) bits.push(`<span class="need bit" style="--hc:#b6ff5c">${esc(nd.bitten)}</span>`);
   if (wounds) bits.push(`<span class="need" style="--hc:#ff7a6b">${esc(nd.wounds(wounds))}</span>`);
   if (hunger >= 2) bits.push(`<span class="need" style="--hc:#9be07f">${esc(hunger >= 4 ? nd.starving : nd.hungry)}</span>`);
@@ -315,10 +317,15 @@ function evHTML(st, fresh) {
     !ev.out.k.length && !ev.out.hurt.length && ev.ids.length && !["drop", "rain", "harvest", "heat", "surge", "winterSurge"].includes(ev.gid) ? `<span class="tag out-s">${icon("star")}<span>${esc(tx("outNone"))}</span></span>` : ""
   ] : [];
   const ztags = [
+    ev.land ? `<span class="tag" style="color:${ev.land[1] >= 0 ? houseColor(ev.land[1]) : "var(--mute)"}">${icon("base")}<span>${esc(ev.land[1] >= 0 ? tx("landTag", zoneName(ev.land[0]), gName(ev.land[1])) : tx("landLost", zoneName(ev.land[0])))}</span></span>` : "",
     ev.wk ? `<span class="tag z-tag">${icon("sword")}<span>${esc(tx("wkTag", ev.wk))}</span></span>` : "",
     ev.kind === "bite" || (ev.bite && ev.bite.length) ? `<span class="tag z-bite">${icon("broken")}<span>${esc(tx("biteTag"))}</span></span>` : "",
     ev.kind === "rise" ? `<span class="tag z-tag">${icon("broken")}<span>${esc(tx("riseTag"))}</span></span>` : ""
   ];
+  const battle = ev.battle ? (() => {
+    const b = ev.battle, side = (g, [a0, a1], cls) => `<div class="bside ${cls}${b.win === g ? " won" : ""}" style="--hc:${houseColor(g)}"><b>${b.win === g ? icon("star") : ""}${esc(gName(g))}</b><span class="bbar"><i style="width:${a0}%"></i><i class="now" style="width:${a1}%;--from:${a0}%"></i></span><small>${a0 === a1 ? esc(tx("armyN", a0)) : `${a0} → ${a1}`}</small></div>`;
+    return `<div class="battle ${b.stage}${b.rout ? " rout" : ""}"><div class="bhead">${icon("sword")}<span>${esc(tx("battleOf", zoneName(b.z)))}</span>${b.stage === "end" && b.rout ? `<em>${esc(tx("routTag"))}</em>` : ""}${b.castle ? `<em>${esc(tx("castleFalls"))}</em>` : ""}</div><div class="bsides">${side(b.a, b.armyA, "l")}<span class="vs">VS</span>${side(b.b, b.armyB, "r")}</div></div>`;
+  })() : "";
   const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
     ev.kind === "comic" ? `<span class="tag comic-tag">${icon("star")}<span>${esc(tx("comicTag"))}</span></span>` : "",
@@ -338,7 +345,7 @@ function evHTML(st, fresh) {
     ...(ev.mood || []).map(([id, d]) => `<span class="tag" style="color:${d > 0 ? "#5fd38a" : "#c78bff"}">${icon(d > 0 ? "heart" : "heartbreak")}<span>${esc(P(id).name)} · ${esc(tx("moodLbl").toLowerCase())} ${d > 0 ? "+" : ""}${d}</span></span>`),
     ...[...new Map((ev.lv || []).map(([id, lv]) => [id, lv]))].map(([id, lv]) => `<span class="tag lvup" style="color:#ffd23f">${icon("star")}<span>${esc(P(id).name)} · ${esc(tx("lvTag", lv))}</span></span>`)
   ].join("");
-  return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
+  return `<div class="${cls}"${style}><div class="avs">${avs}${link}</div><div><p>${evText(ev)}</p>${battle}${tags ? `<div class="tags">${tags}</div>` : ""}</div>${hearts}</div>`;
 }
 function fallenHTML(st, fresh) {
   const p = P(st.id);
@@ -443,6 +450,7 @@ function playSound(st) {
   const ev = st.ev, rels = ev.rel.map((r) => r[2]);
   if (ev.kind === "revenge") { sfx.betray(); return sfx.hit(); }
   if (ev.kind === "duel") return sfx.hit();
+  if (ev.battle) return ev.battle.stage === "start" ? sfx.horn() : sfx.clash();
   if ((ev.house || []).some((h) => h[0] === "war")) return sfx.war();
   if ((ev.house || []).length) return sfx.ally();
   if (ev.k.length) { if (ev.kind === "betray") sfx.betray(); return sfx.hit(); }
@@ -514,19 +522,21 @@ function buildMap() {
         [0, 1].map((k) => `<g transform="translate(${X0 + 34 + k * 30} ${Y0 + 32 + k * 8})" opacity=".8">${BIO_ART[z.bio]}</g>`).join("")
       : [0, 1, 2].map((k) => { const x = X0 + 18 + seeded(i * 3 + k) * 64, y = Y0 + 28 + seeded(i * 7 + k) * 26; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(0.9 + seeded(i + k) * 0.5).toFixed(2)})" opacity=".75">${BIO_ART[z.bio]}</g>`; }).join("");
     const ground = z.bio === "lake" ? "#5f7f3a" : z.bio === "swamp" ? "#4c5f3c" : bio[z.bio].c;
-    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${shadeHex(ground, shade)}"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text></g>`;
+    return `<g class="zone" data-z="${i}"><rect x="${X0}" y="${Y0}" width="100" height="100" fill="${shadeHex(ground, shade)}"/>${art}<text x="${z.x * 100 + 6}" y="${z.y * 100 + 14}">${esc(z.name[S.lang])}</text>${z.comm ? `<g class="comm" transform="translate(${X0 + 86} ${Y0 + 28})"><circle r="9"/><path d="M-4 5V-5M-4 -5h8l-2 3 2 3h-8"/></g>` : ""}</g>`;
   }).join("");
   const dots = game.P.map((p) => `<g class="pd" id="pd${p.id}" data-pid="${p.id}" aria-label="${esc(p.name)}"><g class="pdi"><circle r="12" fill="hsl(${hue(p.name)} 55% 42%)"/><text y="4.5">${esc(initials(p.name))}</text></g></g>`).join("");
+  // Estandartes de ejército (Guerra de Casas): uno por casa, marcha con la mayoría de los suyos.
+  const armies = game.houses ? [...new Set(game.P.map((p) => p.g))].map((g) => `<g class="army" id="army${g}" style="opacity:0"><g class="armyi"><path class="pole" d="M0 10V-18"/><path class="flag" d="M0 -18h16l-4 6 4 6H0z" fill="${houseColor(g)}"/><circle r="9" cy="10" fill="#0b0d12" stroke="${houseColor(g)}"/><text y="13.5" id="armyN${g}"></text></g></g>`).join("") : "";
   // Dos capas: el mapa (casi estático) y los jugadores encima, para que moverlos no repinte todo el mapa.
   box.innerHTML = `<div class="mapstage"><svg class="mapbase" viewBox="0 0 ${W} ${H}" style="--rows:${game.map.h}" role="img" aria-label="${esc(tx("mapLbl"))}">
     <defs><mask id="stMask"><rect width="${W}" height="${H}" fill="#fff"/><circle id="stHole" fill="#000"/></mask>
     <pattern id="stPat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="rgba(120,60,220,.42)"/><rect width="5" height="14" fill="rgba(170,110,255,.35)"/></pattern>
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
-    <g clip-path="url(#mapClip)">${zones}<path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
+    <g clip-path="url(#mapClip)">${zones}<g id="mapTerr"></g><path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
     <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/></g></svg>
-    <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g></svg></div>
+    <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g><g id="mapArmies">${armies}</g><g id="mapBattle"></g></svg></div>
     <div class="mtip" id="mapTip" hidden></div>
-    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
+    <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span><span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}${GM().territory ? `<span><i class="lterr"></i>${esc(tx("terrLbl"))}</span>` : ""}${M2.zones.some((z) => z.comm) ? `<span><i class="lcomm"></i>${esc(tx("commLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
   bindMapHover();
 }
@@ -563,9 +573,12 @@ function mapTipHTML(target) {
     const i = +zg.dataset.z, z = game.map.zones[i], [cx, cy, r] = s.m.st;
     const here = game.P.filter((p) => s.p[p.id][0] && s.m.z[p.id] === i);
     const ws = (s.m.w || []).filter((w) => w[0] === i), wr = ws.filter((w) => w[1] >= 0).map((w) => P(w[1]).name);
+    const own = s.m.t ? s.m.t[i] : null;
+    const commLine = z.comm ? `<small class="mt-comm">${esc(tx("commLbl"))}</small>` : "";
+    const ownLine = own == null ? commLine : `<small style="color:${own >= 0 ? houseColor(own) : "var(--mute)"}">${esc(own >= 0 ? tx("landsOf", gName(own)) : tx("noLord"))}</small>`;
     const walkLine = ws.length ? `<small class="mt-walk">${esc(tx("walkersHere", ws.length, wr.join(", ")))}</small>` : "";
     const inside = Math.hypot(z.x * 100 + 50 - cx, z.y * 100 + 50 - cy) <= r;
-    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${walkLine}${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
+    return `<b>${esc(z.name[S.lang])}</b><small>${esc(GM().biomes[z.bio].n[S.lang])}${inside ? "" : " · " + esc(stormTx("inStorm"))}</small>${ownLine}${walkLine}${here.length ? `<div class="mt-r">${here.map((p) => av(p)).join("")}</div>` : `<small>${esc(tx("nobodyHere"))}</small>`}`;
   }
   return null;
 }
@@ -653,7 +666,33 @@ function updateMap() {
     const names = castle ? gName(owner) : members.map((i) => P(i).name).join(", ");
     const shape = castle ? "M-11 10 V-4 H-8 V-8 H-5 V-4 H-2 V-8 H2 V-4 H5 V-8 H8 V-4 H11 V10 Z" : "M-10 2 L0 -9 L10 2 V10 H-10 Z";
     const title = castle ? `${GM().castleName[S.lang]} · ${names}` : tx(alive ? "baseOf" : "baseRuin", names);
-    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="${shape}" fill="${alive ? `hsl(${(owner * 47 + 20) % 360} 60% 55%)` : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(title)}</title></g>`;
+    return `<g class="base${alive ? "" : " down"}" transform="translate(${x} ${y})"><path d="${shape}" fill="${alive ? houseColor(owner) : "#555"}" stroke="#0b0d12" stroke-width="2"/><rect x="-3" y="3" width="6" height="7" fill="#0b0d12" opacity=".6"/>${alive ? "" : `<path d="M-8 -6 L8 8 M8 -6 L-8 8" stroke="#ff4b3a" stroke-width="2.5"/>`}<title>${esc(title)}</title></g>`;
+  }).join(""));
+  // Ejércitos: estandarte en la zona donde está la mayoría de cada casa; tamaño según su fuerza.
+  if (game.houses && s.h) {
+    const spot = {};
+    for (const g of new Set(game.P.map((p) => p.g))) {
+      const el = $("army" + g); if (!el) continue;
+      const ms = game.P.filter((p) => p.g === g && s.p[p.id][0]);
+      if (!ms.length) { el.style.opacity = 0; continue; }
+      const cnt = {}; ms.forEach((p) => { const zz = s.m.z[p.id]; cnt[zz] = (cnt[zz] || 0) + 1; });
+      const zz = +Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0], Z = game.map.zones[zz], k = (spot[zz] = (spot[zz] || 0) + 1) - 1;
+      const army = s.h[g][0], sc = 0.75 + army / 160;
+      el.style.transform = `translate(${Z.x * 100 + 50 + (k % 2 ? 22 : -4) * (k ? 1 : 0) + (k > 1 ? -26 : 0)}px, ${Z.y * 100 + 34}px) scale(${sc.toFixed(2)})`;
+      el.style.opacity = 1;
+      $("armyN" + g).textContent = army;
+      el.querySelector("title")?.remove();
+      el.insertAdjacentHTML("beforeend", `<title>${esc(tx("armyOf", gName(g), army))}</title>`);
+    }
+  }
+  // Batalla en curso: espadas cruzadas sobre la zona.
+  const bt = st.type === "ev" && st.ev.battle;
+  setHTML($("mapBattle"), bt ? (() => { const Z = game.map.zones[bt.z], c = bt.stage === "end" ? houseColor(bt.win) : "#ff4b3a"; return `<g class="bmark ${bt.stage}" transform="translate(${Z.x * 100 + 50} ${Z.y * 100 + 50})"><circle r="44" fill="none" stroke="${c}"/><g class="sw"><path d="M-16 -16L16 16M16 -16L-16 16"/><path d="M-19 -9l10 -10M9 19l10 -10M19 -9l-10 -10M-9 19l-10 -10"/></g></g>`; })() : "");
+  // Territorios: cada zona, del color de la casa que la gobierna.
+  if (m.t) setHTML($("mapTerr"), m.t.map((g, zi) => {
+    if (g < 0) return "";
+    const Z = game.map.zones[zi], c = houseColor(g);
+    return `<rect class="terr" x="${Z.x * 100 + 2}" y="${Z.y * 100 + 2}" width="96" height="96" rx="6" fill="${c}" stroke="${c}"/>`;
   }).join(""));
   // Caminantes: hasta 6 por zona (los que fueron participantes, con sus iniciales).
   if (m.w) {
@@ -841,7 +880,7 @@ function renderSide(fresh) {
   setHTML($("sideBody"), bar + groups.map((g) => {
     const mem = game.P.filter((p) => p.g === g && (!hide || s.p[p.id][0])).sort((a, b) => s.p[b.id][0] - s.p[a.id][0]);
     const wars = game.teams ? s.hs.filter((h) => h[2] === "war" && (h[0] === g || h[1] === g)).length : 0;
-    return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
+    return `<div class="rgroup"><b>${sigil(g)}${esc(gName(g))}${wars ? `<span class="atwar">${icon("sword")}${wars}</span>` : ""}${s.m && s.m.t ? `<span class="lands" style="--hc:${houseColor(g)}" title="${esc(tx("landsN", s.m.t.filter((o) => o === g).length))}">${icon("base")}${s.m.t.filter((o) => o === g).length}</span>` : ""}</b>${game.houses ? statBars(s, g) : ""}${mem.map((p) => {
       const [alive, k, a, inv, partner, lv] = s.p[p.id];
       const health = alive ? moodHTML(p, s.p[p.id][10]) + healthHTML(p, s.p[p.id]) : s.p[p.id][12] ? `<span class="need bit" style="--hc:#7fbf4a">${esc(tx("needs").walker)}</span>` : "";
       const old = prevS.p[p.id][3];

@@ -60,5 +60,8 @@ export const sfx = {
   love() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.45, { vol: 0.06, delay: i * 0.09 })); tone(1568, 0.8, { type: "triangle", vol: 0.04, delay: 0.38 }); },
   heartbreak() { tone(660, 0.35, { type: "triangle", vol: 0.07, to: 440 }); tone(440, 0.6, { type: "triangle", vol: 0.06, delay: 0.3, to: 300 }); },
   mourn() { tone(294, 1.2, { vol: 0.06 }); tone(349, 1.2, { vol: 0.04, delay: 0.25 }); },
+  // Cuernos de guerra y choque de ejércitos.
+  horn() { tone(147, 1.1, { type: "sawtooth", vol: 0.06, to: 165 }); tone(220, 1.1, { type: "sawtooth", vol: 0.04, delay: 0.25, to: 247 }); },
+  clash() { for (let i = 0; i < 5; i++) noise(0.14, { vol: 0.22, freq: 2200 - i * 250, delay: i * 0.11 }); tone(110, 0.8, { type: "square", vol: 0.05, to: 55, delay: 0.1 }); noise(0.8, { vol: 0.3, freq: 300, delay: 0.5 }); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.5, { type: "triangle", vol: 0.09, delay: i * 0.13 })); tone(1047, 1.2, { vol: 0.06, delay: 0.55 }); }
 };

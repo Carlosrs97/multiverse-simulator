@@ -39,6 +39,8 @@ const BIOMES = {
   caves:    { c: "#45404f", n: L("Túneles", "Tunnels") }
 };
 const WEIGHTS = { city: 5, suburb: 3.5, desert: 1.4, meadow: 1.3, caves: 1, forest: 1, ruins: 0.8, lake: 0.5, mountain: 0.4, swamp: 0.3 };
+// Comunidades de supervivientes: lugares amurallados donde se comercia, se acoge… o se expulsa.
+const COMM_NAMES = [["El Santuario","The Sanctuary"],["La Colonia","The Colony"],["El Reino","The Kingdom"],["La Cima","The Hilltop"],["El Refugio","The Haven"],["Ciudad Muralla","Wall Town"]];
 const NAMES = {
   city: [["Centro","Downtown"],["Hospital General","General Hospital"],["Centro Comercial","Shopping Mall"],["Comisaría","Police Station"],["Ayuntamiento","City Hall"],["Estación de Tren","Train Station"],["Rascacielos","High-Rise"],["Hotel Abandonado","Abandoned Hotel"],["Universidad","University"],["Estadio","Stadium"],["Mercado Central","Central Market"],["Biblioteca","Library"],["Edificio de Oficinas","Office Block"],["Aparcamiento","Parking Garage"],["Cuartel de Bomberos","Fire Station"],["Plaza Mayor","Main Square"],["Barrio Chino","Chinatown"],["Puerto","Docks"],["Fábrica","Factory"],["Polígono Industrial","Industrial Park"]],
   suburb: [["Barrio Residencial","Suburbs"],["Urbanización","Housing Estate"],["Colegio","School"],["Iglesia","Church"],["Supermercado","Supermarket"],["Gasolinera","Gas Station"],["Centro de Salud","Clinic"],["Bloques de Pisos","Apartment Blocks"],["Calle Mayor","Main Street"],["Polideportivo","Sports Center"],["Ferretería","Hardware Store"],["Farmacia","Pharmacy"],["Chalés","Cul-de-sac"],["Parque","Park"]],
@@ -153,6 +155,34 @@ const OWN = [
   T("dn",1,"{A} se queda atrapad{A:o} en un ascensor de {Z}. Los caminantes esperan abajo.","{A} gets stuck in an elevator in {Z}. The walkers wait below.",{bio:["city"],kind:"comic",w:0.6}),
   T("n",1,"Las luces de {Z} se apagan para siempre. {A} lo ve desde su ventana.","The lights of {Z} go out for good. {A} watches from a window.",{bio:URBAN}),
 
+  // ---- comunidades de supervivientes ----
+  T("dn",1,"{A} llega a las puertas de {Z}. Le dejan pasar tras desarmarle.","{A} reaches the gates of {Z}. They let {A:them} in after disarming {A:them}.",{w:2,req:(X,a)=>X.community(a),fx:(X,a)=>{for(const it of ["axe","bow","spear","knife"])X.use(a,it)}}),
+  T("dn",1,"{A} cambia en {Z} unas granadas por comida para semanas.","{A} trades grenades for weeks of food in {Z}.",{w:1.5,req:(X,a)=>X.community(a),need:"explosives",use:true,get:["food","food","food","water","water"]}),
+  T("dn",1,"{A} trabaja en el huerto de {Z} a cambio de medicinas.","{A} works in the garden of {Z} in exchange for medicine.",{w:2,req:(X,a)=>X.community(a),get:"medkit",eat:[0],drink:[0]}),
+  T("dn",2,"El médico de {Z} cura a {A}. {B} hace guardia en la puerta.","The doctor in {Z} treats {A}. {B} keeps watch at the door.",{w:2,heal:[0],req:(X,a,b)=>X.community(a)&&X.wounded(a)&&X.sameSide(a,b)}),
+  T("dn",1,"Los líderes de {Z} expulsan a {A} por romper las normas.","The leaders of {Z} cast {A} out for breaking the rules.",{w:1,req:(X,a)=>X.community(a)&&(X.has(a,"aggressive")||X.has(a,"treacherous"))}),
+  T("dn",2,"{A} y {B} se enamoran en {Z}, entre muros y huertos. Por un momento parece una vida normal.","{A} and {B} fall in love in {Z}, among walls and gardens. For a moment it feels like a normal life.",{w:1,req:(X,a,b)=>X.community(a)&&X.compat(a,b)&&X.single(a)&&X.single(b)&&X.avg(a,b)>=30,fx:(X,a,b)=>{X.couple(a,b);X.mem(a,"love",{b});X.mem(b,"love",{b:a})},kind:"love"}),
+  T("dn",2,"{A} roba en el almacén de {Z} y culpa a {B}.","{A} steals from the storehouse in {Z} and blames {B}.",{w:1,req:(X,a,b)=>X.community(a)&&!X.sameSide(a,b),get:["food","medkit"],fx:(X,a,b)=>X.add(b,a,-40)}),
+  T("dn",2,"{A} desafía al líder de {Z}… y {B} le apuñala por la espalda antes de que termine.","{A} challenges the leader of {Z}… and {B} stabs {A:them} in the back before {A:they} finishes.",{w:0.6,k:[0],by:[1],req:(X,a,b)=>X.community(a)&&!X.sameSide(a,b)}),
+  T("dn",1,"{A} da un discurso en {Z} sobre reconstruir el mundo. Algunos lloran.","{A} gives a speech in {Z} about rebuilding the world. Some people cry.",{req:(X,a)=>X.community(a)&&X.crowd(a)>=2,xp:[0]}),
+
+  // ---- cadáveres, mordidas e inmunes ----
+  T("dn",1,"{A} quema los cadáveres de {Z} antes de que se levanten.","{A} burns the bodies in {Z} before they rise.",{w:5,req:(X,a)=>X.corpsesHere(a),xp:[0],fx:(X,a)=>X.burnCorpses(a)}),
+  T("dn",2,"{A} y {B} entierran a los suyos en {Z} y les clavan una estaca para que descansen.","{A} and {B} bury their own in {Z} and drive a stake through them so they rest.",{w:4,req:(X,a,b)=>X.corpsesHere(a)&&X.sameSide(a,b),fx:(X,a,b)=>{X.burnCorpses(a);X.both(a,b,12)}}),
+  T("dn",1,"Un caminante muerde a {A}… y no pasa nada. La fiebre nunca llega.","A walker bites {A}… and nothing happens. The fever never comes.",{w:0.8,req:(X,a)=>X.immune(a)&&W(X,a),xp:[0]}),
+  T("dn",2,"{A} protege a {B} con su vida: puede que su sangre sea la cura.","{A} protects {B} with {A:their} life: {B:their} blood might be the cure.",{w:2,req:(X,a,b)=>X.immune(b)&&X.avg(a,b)>-10,fx:(X,a,b)=>X.add(b,a,25)}),
+  T("dn",2,"{A} entrega a {B}, que es inmune, a unos desconocidos que prometen una cura.","{A} hands {B}, who is immune, over to strangers who promise a cure.",{w:0.6,k:[1],by:[0],req:(X,a,b)=>X.immune(b)&&!X.sameSide(a,b),noRise:true}),
+
+  // ---- ruido, hordas y huidas ----
+  T("dn",1,"Un disparo de {A} retumba por {Z}. Llegan caminantes de todas partes.","{A}'s gunshot echoes through {Z}. Walkers come from everywhere.",{w:1.5,fx:(X,a)=>X.spawnWalkers(a,4)}),
+  T("dn",2,"{A} desvía la horda de {Z} con el claxon de un camión para salvar a {B}.","{A} draws the horde away from {Z} with a truck horn to save {B}.",{w:1,req:(X,a,b)=>W(X,a)&&X.avg(a,b)>=20,xp:[0],fx:(X,a,b)=>{X.killWalkers(a,5);X.add(b,a,30)}}),
+  T("dn",2,"{A} se queda atrás para frenar a los caminantes de {Z} y que {B} escape.","{A} stays behind to hold off the walkers in {Z} so {B} can escape.",{w:0.8,k:[0],req:(X,a,b)=>W(X,a)&&X.avg(a,b)>=40,fx:(X,a,b)=>X.mem(b,"sacrificed",{b:a}),kind:"sacrifice"}),
+  T("dn",3,"{A}, {B} y {C} encuentran una autocaravana en {Z}. Ahora tienen casa con ruedas.","{A}, {B} and {C} find an RV in {Z}. Now they have a home on wheels.",{w:0.8,side:true,bio:["desert",...URBAN],fx:(X,a,b,c)=>{X.both(a,b,10);X.both(a,c,10)}}),
+  T("dn",1,"El coche de {A} se queda sin gasolina en mitad de {Z}. Rodeado.","{A}'s car runs out of gas in the middle of {Z}. Surrounded.",{w:0.6,bio:["desert"],req:W,k:[0],kind:"eaten"}),
+  T("dn",2,"{A} encierra a {B} en un sótano de {Z} con un caminante.","{A} locks {B} in a basement in {Z} with a walker.",{w:0.6,k:[1],by:[0],req:(X,a,b)=>!X.sameSide(a,b)&&X.rel(a,b)<-30}),
+  T("n",1,"{A} oye por la radio a alguien pidiendo ayuda. Nunca sabrá quién era.","{A} hears someone asking for help on the radio. {A:they}'ll never know who it was.",{}),
+  T("n",2,"{A} y {B} se turnan para leer en voz alta un libro encontrado en {Z}.","{A} and {B} take turns reading aloud a book found in {Z}.",{w:1,req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,12)}),
+
   // ---- momentos humanos ----
   T("n",2,"{A} y {B} hablan de cómo era el mundo antes.","{A} and {B} talk about what the world was like before.",{w:1.5,req:(X,a,b)=>X.avg(a,b)>0,fx:(X,a,b)=>X.both(a,b,14)}),
   T("n",1,"{A} escribe en un cuaderno los nombres de todos los que ha perdido.","{A} writes the names of everyone {A:they}'s lost in a notebook.",{}),
@@ -196,7 +226,7 @@ export const zombis = {
   pack: ["water", "food", "knife", "medkit", "torch", "bow", "rope", "binoculars"],
   map: true,
   zombies: true,
-  genMap: (n) => genMap(n, NAMES, { weights: WEIGHTS, first: "city" }),
+  genMap: (n) => { const cells = n <= 10 ? 12 : n <= 24 ? 20 : 35; return genMap(n, NAMES, { weights: WEIGHTS, first: "city", communities: Math.max(1, Math.round(cells / 11)), commNames: COMM_NAMES }); },
   biomes: BIOMES,
   globals: GLOBALS,
   teams: true,
@@ -254,7 +284,9 @@ export const zombis = {
     killMany: L("{A} se abre paso entre varios caminantes en {Z}.", "{A} fights through several walkers in {Z}."),
     saved: L("{A} abate al caminante que estaba a punto de morder a {B}.", "{A} takes down the walker that was about to bite {B}."),
     bitten: L("Un caminante muerde a {A} en {Z}.", "A walker bites {A} in {Z}."),
-    eaten: L("Los caminantes de {Z} devoran a {A}.", "The walkers in {Z} devour {A}.")
+    eaten: L("Los caminantes de {Z} devoran a {A}.", "The walkers in {Z} devour {A}."),
+    immune: L("{A} supera la fiebre de la mordedura. Nadie lo entiende: ¿es inmune?", "{A} survives the bite fever. No one understands it: is {A:they} immune?"),
+    commHold: L("Los vigías de {Z} abaten a los caminantes que perseguían a {A}.", "The lookouts of {Z} take down the walkers chasing {A}.")
   },
   ruptureText: L("Sin nadie más ahí fuera, {A} rompe el trato entre {hA} y {hB}.", "With no one else left out there, {A} breaks the deal between {hA} and {hB}."),
   recap: L("Los que no volverán", "Those who won't come back"),
