@@ -35,7 +35,7 @@ En todos los universos / In every universe:
 - **Recursos acumulables**: agua y comida se encuentran con facilidad (más en lagos, bosques o desde la base), se guardan hasta 4 de cada y las alianzas y equipos los reparten entre sí.
 - **Bases que protegen**: quien está en su base casi siempre sobrevive a catástrofes y peligros del entorno, descansa, se cura y tiende a quedarse varios días.
 - **Momentos cómicos y muertes absurdas** en todos los universos.
-- **Mapa por defecto en la Arena y en la Guerra de Casas** (se puede quitar en Ajustes → Mapa). En las Casas, cada una tiene su castillo; la diplomacia llega por cuervo, pero las batallas solo ocurren si los ejércitos se encuentran; en guerra marchan hacia el enemigo y pueden sitiar castillos; y la boda reúne a todos en un mismo castillo.
+- **Todos los modos se juegan sobre un mapa** generado al azar en cada partida. En las Casas, cada una tiene su castillo; la diplomacia llega por cuervo, pero las batallas solo ocurren si los ejércitos se encuentran; en guerra marchan hacia el enemigo y pueden sitiar castillos; y la boda reúne a todos en un mismo castillo.
 - **Ánimo realista**: solo baja al perder a un amigo, pareja o aliado, o al pasar tiempo sin nadie cerca.
 - **Más vida en el mapa**: la gente busca a sus amigos, quien comparte zona casi siempre interactúa y quien se asienta levanta bases por su cuenta.
 - **Apocalipsis Zombi**: grupos de supervivientes en un mapa de ciudad, granjas, túneles y carreteras lleno de caminantes que deambulan hacia la gente y atacan. Quien muere puede levantarse como caminante si nadie destruye su cadáver o le da el golpe de gracia; una mordedura acaba transformándote salvo amputación a tiempo;.

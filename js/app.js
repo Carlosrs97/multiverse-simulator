@@ -177,7 +177,6 @@ function renderCfg() {
   const opt = (sel) => names.map((n) => `<option${n === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
   const links = S.cfg.links.filter((l) => names.includes(l.a) && names.includes(l.b));
   $("cfgBody").innerHTML = `
-    ${M().mapVariant ? `<div class="cfgrow"><div><b>${esc(tx("cfgMap"))}</b><small>${esc(tx("cfgMapHint"))}</small></div>${seg("map", [[true, c.on], [false, c.off]])}</div>` : ""}
     <div class="cfgrow"><div><b>${esc(tx("cfgMood"))}</b><small>${esc(tx("cfgMoodHint"))}</small></div>${seg("mood", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow${S.cfg.mood ? "" : " off"}"><div><b>${esc(tx("cfgDespair"))}</b><small>${esc(tx("cfgDespairHint"))}</small></div>${seg("despair", [[true, c.on], [false, c.off]])}</div>
     <div class="cfgrow"><div><b>${esc(tx("cfgSurv"))}</b><small>${esc(tx("cfgSurvHint"))}</small></div>${seg("survival", [[true, c.on], [false, c.off]])}</div>
@@ -907,8 +906,8 @@ function toggleAuto() { if (timer) return stopAuto(); advance(); timer = setInte
 function startGame(cast) {
   stopAuto();
   houses = S.houses.slice(); openMem = null;
-  // Con el mapa activado, cada universo se juega en su versión con mapa.
-  const PM = S.cfg.map !== false && M().mapVariant ? MODES[M().mapVariant] : M();
+  // Todos los universos se juegan con mapa.
+  const PM = M().mapVariant ? MODES[M().mapVariant] : M();
   game = simulate(PM, cast, size(), S.cfg, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE });
   idx = -1; $("toast").textContent = "";
   buildMap();
