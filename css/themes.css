@@ -1,0 +1,201 @@
+/* Cada universo viste la página entera: colores, letra, texturas, bordes y animaciones.
+   ARENA  → épica de coliseo: negro y oro, letra romana grabada, brasas y antorchas.
+   CASAS  → crónica medieval: pergamino y tinta sobre madera, letra de códice, lacre rojo.
+   ZOMBIS → fin del mundo: hormigón sucio, cinta de peligro, luz que parpadea, letra de cartel.
+   Las texturas son SVG generados (sin imágenes) y se pintan una sola vez en capas fijas. */
+
+.emblems{width:100%;max-width:400px;aspect-ratio:1;justify-self:center;position:relative}
+.emblem{position:absolute;inset:0;width:100%;height:100%;display:none}
+body[data-mode=arena] .emb-arena,body[data-mode=casas] .emb-casas,body[data-mode=zombis] .emb-zombis{display:block;animation:embIn .6s ease both}
+@keyframes embIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media(max-width:720px){.emblems{max-width:200px;order:-1;justify-self:start}}
+
+/* Capas de ambiente fijas (textura + viñeta) */
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+body{position:relative;isolation:isolate}
+
+/* =====================================================================
+   ARENA
+   ===================================================================== */
+body[data-mode=arena]{
+  --bg:#0a0705;--bg2:#140d08;--panel:#18100a;--panel2:#22170e;--line:#4a3418;--ink:#f6ead2;--mute:#b9a07a;
+  --acc:#c8401a;--acc2:#e8b84a;--glow:rgba(232,120,40,.22);--r:3px;
+  --fd:"Cinzel",Georgia,serif;--fb:"Alegreya Sans",system-ui,sans-serif;
+  --gold:linear-gradient(180deg,#ffe8a6,#d8a242 45%,#7d5018);
+  background:radial-gradient(900px 500px at 50% -160px,rgba(255,120,30,.28),transparent 70%),radial-gradient(1200px 700px at 50% 120%,rgba(120,20,0,.35),transparent 60%),#0a0705;
+}
+body[data-mode=arena]::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .6 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+body[data-mode=arena]::after{background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65));}
+/* brasas que suben por la pantalla */
+body[data-mode=arena] .embers-bg{display:block}
+.embers-bg{display:none;position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.embers-bg i{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:#ffb347;box-shadow:0 0 6px 2px rgba(255,140,40,.6);animation:ember linear infinite;opacity:0}
+@keyframes ember{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(var(--dx,30px),-105vh);opacity:0}}
+body[data-mode=arena] h1,body[data-mode=arena] h2,body[data-mode=arena] h3{text-transform:uppercase;letter-spacing:.06em;font-weight:900}
+body[data-mode=arena] .hero h1{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #2a1606) drop-shadow(0 0 24px rgba(255,140,40,.35));font-size:clamp(30px,4.6vw,50px);line-height:1.12}
+body[data-mode=arena] .phead h2,body[data-mode=arena] .win h3{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #2a1606)}
+body[data-mode=arena] .emb-arena .embers circle{animation:emberSvg 3.2s ease-in infinite}
+body[data-mode=arena] .emb-arena .embers circle:nth-child(2n){animation-duration:4.1s;animation-delay:1s}
+body[data-mode=arena] .emb-arena .embers circle:nth-child(3n){animation-duration:2.7s;animation-delay:.5s}
+@keyframes emberSvg{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-300px);opacity:0}}
+/* paneles: bronce oscuro con doble filete dorado y esquinas cortadas */
+body[data-mode=arena] :is(.board,.ev,.side,.sheet,.mode,.fl,.mapbox,.group,.hint){border-radius:0;border-color:#5a3f1c;
+  background:linear-gradient(180deg,rgba(255,200,120,.05),transparent 40%),var(--panel);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 3px rgba(232,184,74,.12);
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px)}
+body[data-mode=arena] .side{clip-path:none}
+body[data-mode=arena] .mode[aria-checked=true]{border-color:#e8b84a;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 3px rgba(232,184,74,.35),0 0 40px -10px rgba(255,140,40,.6)}
+body[data-mode=arena] .slot,body[data-mode=arena] .tag,body[data-mode=arena] .seg,body[data-mode=arena] .lang,body[data-mode=arena] .iconbtn,body[data-mode=arena] .tabs [role=tab]{border-radius:2px}
+body[data-mode=arena] .btn{border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-family:var(--fd);font-weight:700;font-size:14px;border-color:#5a3f1c;background:linear-gradient(180deg,#2a1b0e,#160e07)}
+body[data-mode=arena] .btn:hover{background:linear-gradient(180deg,#3a2612,#1d1209);border-color:#8a6228}
+body[data-mode=arena] .btn.main{color:#2a1404;border:1px solid #ffe3a0;background:linear-gradient(180deg,#ffe39a,#d99a35 55%,#9c6317);text-shadow:0 1px 0 rgba(255,240,200,.6);box-shadow:0 0 0 1px #3a2108,0 10px 30px -10px rgba(255,150,40,.7)}
+body[data-mode=arena] .btn.big{font-size:20px;letter-spacing:.12em}
+body[data-mode=arena] .step span{border-radius:0;transform:rotate(45deg);background:var(--gold);color:#2a1404}
+body[data-mode=arena] .lang button[aria-pressed=true],body[data-mode=arena] .tabs [role=tab][aria-selected=true]{background:linear-gradient(180deg,#ffe39a,#c98a2c);color:#2a1404}
+body[data-mode=arena] .ev.death{border-color:#a1301a;background:linear-gradient(90deg,rgba(200,50,20,.22),var(--panel) 60%)}
+body[data-mode=arena] .ev.death.new::before{background:radial-gradient(circle at 10% 50%,#ff6a1a,#7a0f00)}
+body[data-mode=arena] .phead{border-bottom:0;background:linear-gradient(90deg,transparent,#8a6228 20%,#e8b84a 50%,#8a6228 80%,transparent) bottom/100% 2px no-repeat}
+body[data-mode=arena] .top{background:linear-gradient(180deg,#140b05,#0a0705);border-bottom:1px solid #5a3f1c;box-shadow:0 1px 0 rgba(232,184,74,.15)}
+body[data-mode=arena] .ctrl,body[data-mode=arena] .startbar{background:linear-gradient(0deg,#120a05,#0c0805);border-top:1px solid #5a3f1c}
+body[data-mode=arena] .ev p{font-size:18px}
+
+/* =====================================================================
+   GUERRA DE CASAS — pergamino y tinta sobre madera
+   ===================================================================== */
+body[data-mode=casas]{
+  --bg:#1a120b;--bg2:#24190f;--panel:#2a1d12;--panel2:#352516;--line:#5c4128;--ink:#f3e6c8;--mute:#c9b08a;
+  --acc:#8e1420;--acc2:#d8b25a;--glow:rgba(216,178,90,.15);--r:2px;
+  --fd:"IM Fell English SC","Cinzel",Georgia,serif;--fb:"EB Garamond",Georgia,serif;
+  --parch:#ead9b0;--parch2:#dcc595;--inkd:#2b1a0d;--inkm:#6b4f2e;--linep:#a88a5a;
+  background:#1a120b;
+}
+/* madera oscura de fondo */
+body[data-mode=casas]::before{background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat,
+  radial-gradient(1000px 600px at 50% 0,rgba(255,190,90,.12),transparent 70%)}
+body[data-mode=casas]::after{background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.7))}
+/* todo lo que es "documento" va en pergamino con tinta */
+body[data-mode=casas] :is(.board,.ev,.side,.sheet,.mode,.fl,.win,.mapbox,.hint){
+  --ink:var(--inkd);--mute:var(--inkm);--line:var(--linep);--bg2:rgba(120,80,30,.1);--panel:var(--parch);--panel2:var(--parch2);
+  color:var(--inkd);border-radius:2px;border:1px solid #8a6a3c;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),radial-gradient(ellipse at center,#f2e4c0 40%,#d9bf8a);
+  box-shadow:inset 0 0 40px rgba(120,70,20,.35),0 6px 18px -8px rgba(0,0,0,.8)}
+body[data-mode=casas] .win{color:var(--inkd)}
+body[data-mode=casas] .group,body[data-mode=casas] .slot{background:rgba(255,248,225,.45);border-color:#b39463;border-radius:2px}
+body[data-mode=casas] .slot input,body[data-mode=casas] .ghead input,body[data-mode=casas] .paste textarea{color:var(--inkd)}
+body[data-mode=casas] .paste textarea{background:rgba(255,248,225,.5)}
+/* chips de colores vivos: oscurecidos para que se lean sobre pergamino */
+body[data-mode=casas] :is(.board,.ev,.side,.sheet,.mode,.fl,.win,.mapbox) :is(.tag,.need,.trc,.hs-chip,.mood-chip,.lv,.pt,.zl,.zn,.hb,.atwar,.wd,.exp,.duel-tag,.k){filter:brightness(.5) saturate(1.6) contrast(1.2)}
+body[data-mode=casas] :is(.ev,.side) .tag>span{color:inherit}
+body[data-mode=casas] .tag{border-radius:2px;background:rgba(120,80,30,.12)}
+body[data-mode=casas] .mapbox .legend{color:var(--inkm)}
+body[data-mode=casas] .mtip{color:#f3e6c8}
+body[data-mode=casas] .mtip{--ink:#f3e6c8;--mute:#c9b08a;--line:#5c4128;--bg2:#24190f}
+/* letra capitular en la primera línea de cada evento */
+body[data-mode=casas] .ev p{font-size:18.5px;line-height:1.45}
+body[data-mode=casas] .ev p::first-letter{font-family:"UnifrakturMaguntia",var(--fd);font-size:1.7em;line-height:.8;color:#8e1420;padding-right:2px}
+body[data-mode=casas] .ev p .nm{font-family:var(--fd);font-weight:400;letter-spacing:.02em;color:#3b1d08}
+body[data-mode=casas] .hs{color:#8e1420}
+body[data-mode=casas] h1,body[data-mode=casas] h2,body[data-mode=casas] h3{font-weight:400;letter-spacing:.02em}
+body[data-mode=casas] .hero h1{font-family:"UnifrakturMaguntia",var(--fd);font-size:clamp(34px,5vw,58px);line-height:1.08;color:#ead9b0;text-shadow:0 2px 0 #000,0 0 30px rgba(216,178,90,.25)}
+body[data-mode=casas] .hero p{color:#d6c29a;font-style:italic;font-size:19px}
+body[data-mode=casas] .phead h2{font-family:"UnifrakturMaguntia",var(--fd);color:#ead9b0;text-shadow:0 2px 0 #000}
+body[data-mode=casas] .phead{border-bottom:3px double #8a6a3c}
+body[data-mode=casas] .step span{border-radius:50%;background:radial-gradient(circle at 40% 35%,#c22a36,#7a0f19 70%);color:#f3d9a0;box-shadow:0 2px 0 #3d070c,inset 0 0 0 3px rgba(0,0,0,.25);font-family:var(--fd)}
+body[data-mode=casas] .step h2{color:#ead9b0;font-size:30px}
+/* botones: los normales son de madera; el principal, un sello de lacre */
+body[data-mode=casas] .btn{border-radius:2px;background:linear-gradient(180deg,#4a3320,#2c1d10);border-color:#6b4b2a;color:#f0dfba;font-family:var(--fd);font-weight:400;font-size:16px;letter-spacing:.03em}
+body[data-mode=casas] .btn:hover{background:linear-gradient(180deg,#5a3e26,#352313)}
+body[data-mode=casas] :is(.board,.sheet,.side) .btn{background:linear-gradient(180deg,#f6ead0,#dcc595);color:var(--inkd);border-color:#8a6a3c}
+body[data-mode=casas] .btn.main{background:radial-gradient(circle at 40% 30%,#c22a36,#8e1420 60%,#5d0b13);border:1px solid #3d070c;color:#f6dfa8;text-shadow:0 1px 0 #3d070c;box-shadow:0 3px 0 #3d070c,0 10px 25px -10px #000}
+body[data-mode=casas] .btn.big{font-size:22px;border-radius:30px}
+body[data-mode=casas] .seg{border-radius:2px;background:rgba(0,0,0,.25)}
+body[data-mode=casas] .seg button[aria-pressed=true]{background:#8e1420;color:#f6dfa8}
+body[data-mode=casas] .lang,body[data-mode=casas] .iconbtn{border-radius:2px;background:#2c1d10;border-color:#6b4b2a}
+body[data-mode=casas] .lang button[aria-pressed=true],body[data-mode=casas] .tabs [role=tab][aria-selected=true]{background:#8e1420;color:#f6dfa8;border-radius:2px}
+body[data-mode=casas] .tabs [role=tab]{border-radius:2px}
+body[data-mode=casas] .top{background:linear-gradient(180deg,#2c1d10,#1a120b);border-bottom:3px double #6b4b2a}
+body[data-mode=casas] .ctrl,body[data-mode=casas] .startbar{background:linear-gradient(0deg,#22170c,#2c1d10);border-top:3px double #6b4b2a}
+body[data-mode=casas] .mode[aria-checked=true]{border-color:#8e1420;box-shadow:inset 0 0 40px rgba(120,70,20,.35),0 0 0 3px rgba(142,20,32,.45),0 14px 30px -12px #000}
+body[data-mode=casas] .mode[aria-checked=true]::after{display:none}
+body[data-mode=casas] .mode b{color:#3b1d08}
+body[data-mode=casas] .ev.death{border-color:#5d0b13;background:linear-gradient(90deg,rgba(142,20,32,.18),transparent 55%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),radial-gradient(ellipse at center,#f2e4c0 40%,#d9bf8a)}
+body[data-mode=casas] .ev.death.new::before{background:#5d0b13}
+/* gradientes de color de otros eventos: sustituidos por tintes suaves que se leen sobre pergamino */
+body[data-mode=casas] .ev:is(.war,.ally,.peace,.worse,.relief,.lift,.despair,.global,.escape,.revenge,.mourn,.duel,.finale){background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),radial-gradient(ellipse at center,#f2e4c0 40%,#d9bf8a)}
+body[data-mode=casas] .ev.war{border-left:5px solid #8e1420}
+body[data-mode=casas] .ev:is(.ally,.peace){border-left:5px solid #3d6b35}
+body[data-mode=casas] .gico{background:rgba(120,80,30,.15);color:#8e1420}
+body[data-mode=casas] .left{color:#c9b08a}
+body[data-mode=casas] .left b{color:#ead9b0}
+body[data-mode=casas] .phead .k{color:#d8b25a;font-style:italic}
+body[data-mode=casas] .brief{color:#d6c29a;border-left-color:#8e1420;font-style:italic;font-size:17px}
+body[data-mode=casas] footer{color:#a88a5a}
+
+/* =====================================================================
+   APOCALIPSIS ZOMBI — hormigón, óxido, cinta de peligro
+   ===================================================================== */
+body[data-mode=zombis]{
+  --bg:#0b0d0b;--bg2:#121512;--panel:#161a16;--panel2:#1e231d;--line:#2e352b;--ink:#dfe3d6;--mute:#8d9684;
+  --acc:#c8202a;--acc2:#b7c95a;--glow:rgba(200,32,42,.12);--r:0px;
+  --fd:"Bebas Neue",Impact,sans-serif;--fb:"Barlow Condensed",system-ui,sans-serif;--fl:"Special Elite",ui-monospace,monospace;
+  background:#0b0d0b;
+}
+body[data-mode=zombis]::before{background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .65 0 0 0 0 .55 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+body[data-mode=zombis]::after{background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.85));animation:dread 7s ease-in-out infinite}
+@keyframes dread{50%{opacity:.75}}
+body[data-mode=zombis] h1,body[data-mode=zombis] h2,body[data-mode=zombis] h3{font-weight:400;letter-spacing:.03em;text-transform:uppercase}
+body[data-mode=zombis] .hero h1{font-size:clamp(44px,6.4vw,78px);line-height:.92;color:#e8eadf;text-shadow:3px 3px 0 #000,0 0 18px rgba(200,32,42,.25);animation:flicker 6s infinite}
+body[data-mode=zombis] .hero p{font-family:var(--fl);color:#a3ab97;font-size:16px}
+body[data-mode=zombis] .phead h2{font-size:clamp(40px,6vw,64px);color:#e8eadf;text-shadow:3px 3px 0 #000;animation:flicker 9s infinite}
+@keyframes flicker{0%,93%,100%{opacity:1}94%{opacity:.4}95%{opacity:1}96.5%{opacity:.2}97.5%{opacity:1}}
+body[data-mode=zombis] .emb-zombis .blink{animation:blinkred 1.4s steps(1) infinite}
+@keyframes blinkred{50%{opacity:0}}
+body[data-mode=zombis] :is(.board,.ev,.side,.sheet,.mode,.fl,.mapbox,.group,.hint){border-radius:0;border-color:#2e352b;
+  background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 30%),var(--panel);box-shadow:0 8px 20px -12px #000,inset 0 1px 0 rgba(255,255,255,.04)}
+body[data-mode=zombis] .ev{border-left:3px solid #3a4334}
+body[data-mode=zombis] .ev p{font-size:19px;letter-spacing:.005em}
+body[data-mode=zombis] .ev p .nm{color:#f0f2e8}
+body[data-mode=zombis] .tag,body[data-mode=zombis] .phead .k,body[data-mode=zombis] .brief,body[data-mode=zombis] .count,body[data-mode=zombis] .step span,body[data-mode=zombis] .legend,body[data-mode=zombis] .sidehint{font-family:var(--fl)}
+body[data-mode=zombis] .tag{border-radius:0;font-weight:400;font-size:12.5px}
+body[data-mode=zombis] .step span{border-radius:0;background:#c8202a;color:#fff;font-size:15px;transform:rotate(-4deg)}
+body[data-mode=zombis] .step h2{font-size:34px}
+/* tarjetas de modo con cinta adhesiva en la esquina */
+body[data-mode=zombis] .mode{overflow:visible}
+body[data-mode=zombis] .mode::before{content:"";position:absolute;top:-8px;left:22px;width:70px;height:20px;background:rgba(210,200,160,.35);transform:rotate(-6deg);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+body[data-mode=zombis] .mode[aria-checked=true]{border-color:#c8202a;box-shadow:0 0 0 1px #c8202a,0 0 40px -10px rgba(200,32,42,.6)}
+body[data-mode=zombis] .mode[aria-checked=true]::after{display:none}
+body[data-mode=zombis] .mode b{font-size:30px}
+body[data-mode=zombis] .btn{border-radius:0;font-family:var(--fd);font-size:19px;letter-spacing:.06em;font-weight:400;background:#1a1e19;border-color:#384034}
+body[data-mode=zombis] .btn:hover{background:#242a22}
+body[data-mode=zombis] .btn.main{background:#c8202a;border-color:#ff3b45;color:#fff;box-shadow:0 0 0 1px #000,0 8px 24px -8px rgba(200,32,42,.8)}
+body[data-mode=zombis] .btn.big{font-size:26px;letter-spacing:.1em}
+body[data-mode=zombis] .seg,body[data-mode=zombis] .lang,body[data-mode=zombis] .iconbtn,body[data-mode=zombis] .slot,body[data-mode=zombis] .tabs [role=tab],body[data-mode=zombis] .seg button,body[data-mode=zombis] .lang button{border-radius:0}
+body[data-mode=zombis] .seg button[aria-pressed=true]{background:#b7c95a;color:#0b0d0b}
+body[data-mode=zombis] .lang button[aria-pressed=true],body[data-mode=zombis] .tabs [role=tab][aria-selected=true]{background:#c8202a;color:#fff}
+body[data-mode=zombis] .top{background:#0b0d0b;border-bottom:0;box-shadow:0 1px 0 #000}
+body[data-mode=zombis] .top::after,body[data-mode=zombis] .ctrl::before,body[data-mode=zombis] .startbar::before{content:"";display:block;height:6px;background:repeating-linear-gradient(-45deg,#d8b000 0 14px,#111 14px 28px);opacity:.85}
+body[data-mode=zombis] .ctrl,body[data-mode=zombis] .startbar{background:#0b0d0b;border-top:0}
+/* muertes: salpicadura y franja roja */
+body[data-mode=zombis] .ev.death{border-left:3px solid #c8202a;border-color:#4a1a1a;background:radial-gradient(circle at 92% 30%,rgba(140,10,15,.35) 0 18px,transparent 19px),radial-gradient(circle at 86% 62%,rgba(140,10,15,.3) 0 7px,transparent 8px),radial-gradient(circle at 96% 70%,rgba(140,10,15,.3) 0 4px,transparent 5px),linear-gradient(90deg,rgba(200,32,42,.14),var(--panel) 55%)}
+body[data-mode=zombis] .ev.death.new::before{background:#5a0006}
+body[data-mode=zombis] .ev.death.new{animation:rise .2s ease both,shake .5s .2s ease,jolt .15s .2s steps(2) 3}
+@keyframes jolt{50%{filter:invert(.12) contrast(1.4)}}
+body[data-mode=zombis] .phead{border-bottom:1px dashed #384034}
+body[data-mode=zombis] .count{font-size:16px}
+body[data-mode=zombis] .av{filter:saturate(.75) contrast(1.05)}
+body[data-mode=zombis] .av.dead{filter:grayscale(1) brightness(.4) sepia(.4) hue-rotate(40deg)}
+
+
+/* el mapa también se tiñe con el universo (solo el terreno, no las fichas) */
+body[data-mode=arena] .mapbox svg.mapbase{filter:contrast(1.08) saturate(.9) sepia(.12)}
+body[data-mode=casas] .mapbox svg.mapbase{filter:sepia(.45) saturate(.8) contrast(1.05)}
+body[data-mode=zombis] .mapbox svg.mapbase{filter:saturate(.45) brightness(.72) contrast(1.15) sepia(.15)}
+body[data-mode=casas] .rgroup>b{color:#6b1a10}
+body[data-mode=casas] .side h4,body[data-mode=casas] .side h3{color:var(--inkd)}
+body[data-mode=casas] :is(.paste summary,.prshare summary,.prmsg){color:#8e1420}
+body[data-mode=casas] :is(.sheet,.side) .iconbtn{background:rgba(120,80,30,.12);border-color:#8a6a3c;color:var(--inkd)}
+body[data-mode=zombis] :is(.zn,.zl){color:#c9d66a}
+body[data-mode=arena] :is(.zn,.zl){color:#f0c060}

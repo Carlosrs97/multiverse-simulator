@@ -29,12 +29,13 @@
 <!-- AdSense: cuando tengas tu ID de editor, quita los comentarios de la línea siguiente y pon tu ID (también en js/ads.js). -->
 <!-- <meta name="google-adsense-account" content="ca-pub-XXXXXXXXXXXXXXXX"> -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Multiverse Simulator","url":"https://carlosrs97.github.io/multiverse-simulator/","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":["es","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Simulador gratis estilo Hunger Games con arena, guerra de casas y apocalipsis zombi sobre un mapa."}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/themes.css">
 </head>
 <body data-mode="arena">
+<div class="embers-bg" aria-hidden="true"><i style="left:32%;--dx:15px;animation-duration:11.4s;animation-delay:4.4s"></i><i style="left:79%;--dx:0px;animation-duration:12.0s;animation-delay:0.8s"></i><i style="left:3%;--dx:56px;animation-duration:13.7s;animation-delay:3.1s"></i><i style="left:31%;--dx:-36px;animation-duration:15.0s;animation-delay:5.6s"></i><i style="left:72%;--dx:0px;animation-duration:10.2s;animation-delay:10.3s"></i><i style="left:31%;--dx:21px;animation-duration:8.2s;animation-delay:11.1s"></i><i style="left:51%;--dx:34px;animation-duration:7.1s;animation-delay:9.3s"></i><i style="left:22%;--dx:37px;animation-duration:14.7s;animation-delay:0.5s"></i><i style="left:5%;--dx:45px;animation-duration:13.9s;animation-delay:5.7s"></i><i style="left:94%;--dx:57px;animation-duration:14.0s;animation-delay:8.6s"></i><i style="left:56%;--dx:-10px;animation-duration:12.8s;animation-delay:6.9s"></i><i style="left:19%;--dx:52px;animation-duration:9.9s;animation-delay:0.4s"></i><i style="left:65%;--dx:-33px;animation-duration:9.1s;animation-delay:8.1s"></i><i style="left:82%;--dx:49px;animation-duration:9.4s;animation-delay:6.1s"></i><i style="left:51%;--dx:13px;animation-duration:9.8s;animation-delay:7.0s"></i><i style="left:76%;--dx:-31px;animation-duration:14.2s;animation-delay:8.2s"></i></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-knife" viewBox="0 0 24 24"><path d="M4 20l9-9M13 11l6-7c1 3 0 6-3 9z"/></symbol>
@@ -103,20 +104,70 @@
       <h1 data-i="tag">Mete a tus amigos en otro universo y mira quién sobrevive.</h1>
       <p data-i="sub">Elige un universo, añade a la gente y deja que la historia se escriba sola, evento a evento, hasta que solo quede uno.</p>
     </div>
-    <svg class="portal" viewBox="0 0 400 400" aria-hidden="true">
+    <div class="emblems" aria-hidden="true">
+    <!-- Arena: escudo, lanzas cruzadas y laurel, con brasas que suben -->
+    <svg class="emblem emb-arena" viewBox="0 0 400 400">
       <defs>
-        <radialGradient id="pc" cx="50%" cy="50%"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="var(--acc2)"/><stop offset=".7" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></radialGradient>
-        <linearGradient id="pr" x1="0" x2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient>
+        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".45" stop-color="#d9a441"/><stop offset="1" stop-color="#7a4f17"/></linearGradient>
+        <radialGradient id="fireglow" cx="50%" cy="55%"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".55"/><stop offset=".6" stop-color="#8a1e05" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
       </defs>
-      <circle class="core" cx="200" cy="200" r="120" fill="url(#pc)" opacity=".9"/>
-      <g class="ring"><circle cx="200" cy="200" r="160" fill="none" stroke="url(#pr)" stroke-width="3" stroke-dasharray="2 14"/><circle cx="200" cy="40" r="9" fill="var(--acc2)"/><circle cx="360" cy="200" r="6" fill="var(--acc)"/></g>
-      <g class="ring r2"><ellipse cx="200" cy="200" rx="185" ry="70" fill="none" stroke="var(--acc2)" stroke-width="2" opacity=".7" transform="rotate(-25 200 200)"/><circle cx="35" cy="170" r="7" fill="#fff" opacity=".8"/></g>
-      <g fill="#0b0d12" opacity=".85">
-        <circle cx="168" cy="186" r="15"/><path d="M146 236c2-22 12-32 22-32s20 10 22 32z"/>
-        <circle cx="232" cy="186" r="15"/><path d="M210 236c2-22 12-32 22-32s20 10 22 32z"/>
-        <circle cx="200" cy="206" r="18"/><path d="M174 266c2-26 14-38 26-38s24 12 26 38z"/>
+      <circle cx="200" cy="215" r="190" fill="url(#fireglow)"/>
+      <g stroke="url(#gold)" stroke-width="9" stroke-linecap="round">
+        <path d="M95 330L300 85"/><path d="M305 330L100 85"/>
+      </g>
+      <g fill="url(#gold)"><path d="M300 85l14-34-34 14 8 12z"/><path d="M100 85l-14-34 34 14-8 12z"/></g>
+      <g fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round">
+        <path d="M120 300c-50-50-55-130-10-185"/><path d="M280 300c50-50 55-130 10-185"/>
+      </g>
+      <g fill="url(#gold)">
+        <ellipse cx="96" cy="150" rx="7" ry="16" transform="rotate(-35 96 150)"/><ellipse cx="88" cy="190" rx="7" ry="16" transform="rotate(-10 88 190)"/><ellipse cx="92" cy="232" rx="7" ry="16" transform="rotate(15 92 232)"/><ellipse cx="108" cy="270" rx="7" ry="16" transform="rotate(35 108 270)"/>
+        <ellipse cx="304" cy="150" rx="7" ry="16" transform="rotate(35 304 150)"/><ellipse cx="312" cy="190" rx="7" ry="16" transform="rotate(10 312 190)"/><ellipse cx="308" cy="232" rx="7" ry="16" transform="rotate(-15 308 232)"/><ellipse cx="292" cy="270" rx="7" ry="16" transform="rotate(-35 292 270)"/>
+      </g>
+      <circle cx="200" cy="208" r="78" fill="#1c1006" stroke="url(#gold)" stroke-width="8"/>
+      <circle cx="200" cy="208" r="58" fill="none" stroke="#d9a441" stroke-width="2" stroke-dasharray="4 7" opacity=".7"/>
+      <path d="M200 160l13 30 32 3-24 21 7 32-28-17-28 17 7-32-24-21 32-3z" fill="url(#gold)"/>
+      <g class="embers" fill="#ffb347">
+        <circle cx="150" cy="360" r="3"/><circle cx="230" cy="380" r="2.4"/><circle cx="270" cy="350" r="2"/><circle cx="120" cy="330" r="2"/><circle cx="200" cy="370" r="2.8"/><circle cx="300" cy="390" r="2.2"/>
       </g>
     </svg>
+    <!-- Casas: blasón con torre y corona sobre estandartes -->
+    <svg class="emblem emb-casas" viewBox="0 0 400 400">
+      <defs>
+        <linearGradient id="crim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9e1b2a"/><stop offset="1" stop-color="#5a0d16"/></linearGradient>
+        <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0d68a"/><stop offset="1" stop-color="#9a7326"/></linearGradient>
+      </defs>
+      <path d="M60 60h70v250l-35-25-35 25z" fill="url(#crim)" opacity=".85"/><path d="M270 60h70v250l-35-25-35 25z" fill="#24324a" opacity=".85"/>
+      <path d="M95 110l12 20-12 20-12-20z" fill="url(#brass)"/><path d="M305 110l12 20-12 20-12-20z" fill="url(#brass)"/>
+      <path d="M40 58h340" stroke="#5b3a1a" stroke-width="10" stroke-linecap="round"/>
+      <path d="M200 95l95 28v95c0 62-45 100-95 118-50-18-95-56-95-118v-95z" fill="#e9d6a8" stroke="#3b2410" stroke-width="7"/>
+      <path d="M200 112l78 23v83c0 52-37 84-78 100z" fill="url(#crim)"/>
+      <g fill="#3b2410"><path d="M160 270v-70h-8v-18h12v8h10v-8h12v8h10v-8h12v18h-8v70z" transform="translate(-6 0)"/></g>
+      <path d="M163 245h22v25h-22z" fill="#e9d6a8"/>
+      <path d="M232 160h40M252 140v40" stroke="url(#brass)" stroke-width="6" stroke-linecap="round"/>
+      <path d="M150 70l16 18 17-26 17 26 17-26 17 26 16-18-8 40h-98z" fill="url(#brass)" stroke="#5b3a1a" stroke-width="3"/>
+      <circle cx="320" cy="320" r="34" fill="#8e1420"/><circle cx="320" cy="320" r="24" fill="none" stroke="#5d0b13" stroke-width="3"/><path d="M308 320h24M320 308v24" stroke="#5d0b13" stroke-width="4"/>
+    </svg>
+    <!-- Zombis: ciudad en ruinas bajo una luna enferma, con siluetas que avanzan -->
+    <svg class="emblem emb-zombis" viewBox="0 0 400 400">
+      <defs>
+        <radialGradient id="moon" cx="50%" cy="50%"><stop offset="0" stop-color="#e6f0b8"/><stop offset=".7" stop-color="#a9b86a"/><stop offset="1" stop-color="#4c5a25" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="270" cy="120" r="95" fill="url(#moon)" opacity=".55"/>
+      <circle cx="270" cy="120" r="52" fill="#cfd99a"/>
+      <circle cx="255" cy="105" r="9" fill="#b2bd7c"/><circle cx="285" cy="135" r="6" fill="#b2bd7c"/>
+      <path d="M0 300V210h30v-40h25v60h20v-90h40v30l10-12 10 12v100h25v-70h30l8 20 8-20h22v55h18v-110h28v20h20v-40h35v120h30v-60h41V400H0z" fill="#0d110c"/>
+      <g fill="#c8202a" opacity=".85"><rect x="88" y="160" width="6" height="8"/><rect x="250" y="190" width="6" height="8" class="blink"/></g>
+      <path d="M70 330l18-120M70 230h40M74 250h32" stroke="#161b13" stroke-width="5"/>
+      <path d="M110 230q60 30 120 10" stroke="#161b13" stroke-width="2" fill="none"/>
+      <g fill="#070907">
+        <path d="M150 400l6-60c-6-8-5-22 2-28 2-12 16-12 18 0 6 4 8 12 4 20l18 12-4 6-16-8 2 58z"/>
+        <path d="M230 400l4-52c-6-6-6-18 0-24l-14-4 2-6 16 2c2-12 14-12 16 0 6 6 6 18 2 26l6 58z"/>
+        <path d="M300 400l4-44c-5-6-5-16 0-21 1-10 12-10 14 0l14 10-3 5-11-4 4 54z"/>
+      </g>
+      <rect x="0" y="380" width="400" height="20" fill="#070907"/>
+      <path d="M20 370h360" stroke="#c8a400" stroke-width="10" stroke-dasharray="26 18" opacity=".55"/>
+    </svg>
+    </div>
   </section>
 
   <div class="step"><span>1</span><h2 data-i="step1">Elige universo</h2></div>

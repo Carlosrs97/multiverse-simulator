@@ -3,7 +3,7 @@ import { simulate, shuffle, DEFAULT_CFG } from "./engine.js";
 import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
 import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS } from "./modes/index.js";
 import { UI } from "./i18n.js";
-import { sfx, setMuted } from "./audio.js";
+import { sfx, setMuted, ambient } from "./audio.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
 
 const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
@@ -459,7 +459,7 @@ function rebuild() {
 }
 function playSound(st) {
   if (st.type === "phase") return sfx.phase();
-  if (st.type === "win") return sfx.win();
+  if (st.type === "win") { ambient(false); return sfx.win(); }
   if (st.type === "fallen") return GM().deathSfx === "bell" ? sfx.bell() : sfx.cannon();
   if (st.type === "recap") return st.ids.length ? null : sfx.tick();
   const ev = st.ev, rels = ev.rel.map((r) => r[2]);
@@ -930,10 +930,12 @@ function startGame(cast) {
   $("setup").hidden = $("startbar").hidden = true;
   $("play").hidden = $("ctrl").hidden = false;
   window.scrollTo(0, 0);
+  document.body.classList.add("playing"); ambient(true);
   advance();
 }
 function goHome() {
   stopAuto(); game = null;
+  document.body.classList.remove("playing"); ambient(false);
   $("play").hidden = $("ctrl").hidden = true;
   $("setup").hidden = $("startbar").hidden = false;
   $("side").classList.remove("open");
@@ -954,7 +956,7 @@ function storyText() {
 $("modes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   S.mode = b.dataset.m; document.body.dataset.mode = S.mode; save();
-  sfx.tick(); renderModes(); renderSizes(); renderGroups();
+  sfx.phase(); renderModes(); renderSizes(); renderGroups();
 });
 $("sizes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-size]"); if (!b) return;
@@ -1108,7 +1110,7 @@ $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(storyText()); $("toast").textContent = tx("copied"); }
   catch (e) { $("toast").textContent = tx("copyFail"); }
 });
-$("snd").addEventListener("click", () => { S.sound = !S.sound; setMuted(!S.sound); save(); setSoundBtn(); sfx.tick(); });
+$("snd").addEventListener("click", () => { S.sound = !S.sound; setMuted(!S.sound); save(); setSoundBtn(); sfx.tick(); if (S.sound && game) ambient(true); });
 document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => { S.lang = b.dataset.lang; save(); applyLang(); }));
 document.addEventListener("keydown", (e) => {
   if (!game || $("play").hidden) return;
