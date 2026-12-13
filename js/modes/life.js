@@ -132,6 +132,71 @@ export const WT = {
   moonMad: V(["La luna llena pone a {A} muy raro. Aúlla. Nadie sabe por qué.", "The full moon makes {A} act strange. {A:they} howls. No one knows why."]),
   noise: V(["El ruido de la pelea en {Z} atrae a {A}.", "The noise of the fight in {Z} draws {A} in."])
 };
+// Eventos de cada tiempo. n: personas · fx: qué pasa (wound herida, die muerte, water agua, food comida,
+// up/down ánimo, bond une a los dos, lose pierde algo, xp sube nivel, hide se esconde) · w: lo frecuente que es
+const W1 = (es, en, fx, o = {}) => ({ t: L(es, en), n: o.n || 1, fx, w: o.w || 1, kind: o.kind || null, bio: o.bio || null });
+export const WEATHER_EV = {
+  sun: [
+    W1("{A} se tumba al sol un rato. Es lo más parecido a unas vacaciones que va a tener.", "{A} lies in the sun for a while. It's the closest thing to a holiday {A:they}'ll get.", "up"),
+    W1("{A} se quema la nariz con el sol. Le duele hasta pensar.", "{A} gets a sunburnt nose. Even thinking hurts.", "down", { kind: "comic" }),
+    W1("Con el buen tiempo, {A} seca la ropa y repara su equipo.", "With good weather, {A} dries {A:their} clothes and fixes {A:their} gear.", "xp"),
+    W1("{A} y {B} aprovechan el sol para pescar juntos en silencio.", "{A} and {B} use the sunny day to fish together in silence.", "bond", { n: 2 })
+  ],
+  rain: [
+    W1("{A} deja la cantimplora al aire y la llena con la lluvia.", "{A} leaves the canteen out and fills it with rain.", "water"),
+    W1("{A} resbala en el barro y rueda cuesta abajo. Se levanta cubiert{A:o} de pies a cabeza.", "{A} slips in the mud and rolls downhill. {A:they} gets up covered head to toe.", "down", { kind: "comic" }),
+    W1("{A} y {B} se refugian bajo la misma roca mientras llueve. Acaban contándose su vida.", "{A} and {B} shelter under the same rock in the rain. They end up telling each other their lives.", "bond", { n: 2 }),
+    W1("La lluvia borra las huellas de {A}. Nadie puede seguirle hoy.", "The rain washes away {A}'s tracks. Nobody can follow {A:them} today.", "hide"),
+    W1("Un arroyo crece de golpe con la lluvia y arrastra las cosas de {A}.", "A stream swells suddenly in the rain and sweeps away {A}'s things.", "lose", { bio: ["forest", "meadow", "swamp", "lake"] }),
+    W1("La riada sorprende a {A} en {Z}. El agua se lo lleva.", "A flash flood catches {A} in {Z}. The water takes {A:them}.", "die", { w: 0.15, bio: ["lake", "swamp", "meadow"] }),
+    W1("{A} baila bajo la lluvia como si no hubiera nadie mirando. Y no hay nadie mirando.", "{A} dances in the rain as if no one were watching. No one is.", "up", { kind: "comic" })
+  ],
+  fog: [
+    W1("{A} se pierde en la niebla y da vueltas en círculo durante horas.", "{A} gets lost in the fog and walks in circles for hours.", "down", { kind: "comic" }),
+    W1("En la niebla, {A} ve una silueta que le sigue. Cuando se gira, no hay nadie.", "In the fog, {A} sees a figure following {A:them}. When {A:they} turns, there's no one.", "down"),
+    W1("{A} aprovecha la niebla para pasar sin ser visto por delante de todos.", "{A} uses the fog to slip past everyone unseen.", "hide"),
+    W1("{A} y {B} chocan de frente en la niebla. Tras el susto, se echan a reír.", "{A} and {B} bump into each other in the fog. After the scare, they burst out laughing.", "bond", { n: 2, kind: "comic" }),
+    W1("{A} cae por un desnivel que la niebla escondía.", "{A} falls down a drop hidden by the fog.", "wound", { bio: ["mountain", "caves", "ruins"] })
+  ],
+  heat: [
+    W1("El calor agota a {A}, que se desmaya a la sombra de un árbol.", "The heat drains {A}, who faints in the shade of a tree.", "wound"),
+    W1("{A} jura ver un lago en mitad del desierto. Es un espejismo.", "{A} swears {A:they} sees a lake in the middle of the desert. It's a mirage.", "down", { kind: "comic", bio: ["desert", "meadow"] }),
+    W1("{A} encuentra un pozo fresco en pleno calor. Bebe hasta hartarse.", "{A} finds a cool well in the heat. {A:they} drinks until full.", "water"),
+    W1("El calor no perdona: {A} cae deshidratad{A:o} en {Z}.", "The heat shows no mercy: {A} collapses, dehydrated, in {Z}.", "die", { w: 0.12, bio: ["desert"] }),
+    W1("{A} fríe un huevo en una roca para demostrar que se puede. Se puede.", "{A} fries an egg on a rock to prove it can be done. It can.", "food", { kind: "comic" }),
+    W1("{A} y {B} se reparten la única sombra en kilómetros. Nace una tregua extraña.", "{A} and {B} share the only shade for miles. A strange truce is born.", "bond", { n: 2 })
+  ],
+  snow: [
+    W1("{A} y {B} acaban en una guerra de bolas de nieve. Por un rato vuelven a ser niños.", "{A} and {B} end up in a snowball fight. For a while they're kids again.", "bond", { n: 2, kind: "comic" }),
+    W1("Las huellas de {A} en la nieve le delatan. Ahora todos saben dónde está.", "{A}'s footprints in the snow give {A:them} away. Now everyone knows where {A:they} is.", "down"),
+    W1("A {A} se le congelan los dedos. No siente las manos.", "{A}'s fingers freeze. {A:they} can't feel {A:their} hands.", "wound"),
+    W1("{A} construye un muñeco de nieve y le pone nombre. Le habla por las noches.", "{A} builds a snowman and names it. {A:they} talks to it at night.", "up", { kind: "comic" }),
+    W1("{A} derrite nieve en una lata y tiene agua para días.", "{A} melts snow in a can and has water for days.", "water"),
+    W1("El frío vence a {A} durante la noche en {Z}.", "The cold beats {A} during the night in {Z}.", "die", { w: 0.12, bio: ["mountain", "caves"] }),
+    W1("{A} y {B} duermen espalda con espalda para no congelarse.", "{A} and {B} sleep back to back so they don't freeze.", "bond", { n: 2 })
+  ],
+  storm: [
+    W1("Un árbol cae junto a {A} con la tormenta. Un paso más y no lo cuenta.", "A tree crashes down beside {A} in the storm. One more step and {A:they}'d be gone.", "down", { bio: ["forest", "meadow"] }),
+    W1("{A} y {B} pasan la tormenta juntos en una cueva, viendo caer los rayos.", "{A} and {B} ride out the storm together in a cave, watching the lightning.", "bond", { n: 2 }),
+    W1("Los truenos no dejan dormir a {A} en toda la noche.", "The thunder keeps {A} awake all night.", "down"),
+    W1("{A} se esconde mientras la tormenta borra cualquier ruido.", "{A} hides while the storm drowns out every sound.", "hide"),
+    W1("Un rayo parte una roca y deja al descubierto un escondite. {A} lo aprovecha.", "Lightning splits a rock and uncovers a stash. {A} takes it.", "food")
+  ],
+  wind: [
+    W1("El viento le arranca a {A} la mochila y la manda colina abajo.", "The wind rips {A}'s backpack away and sends it downhill.", "lose", { kind: "comic" }),
+    W1("El refugio de {A} sale volando con una ráfaga. Se queda mirando el cielo.", "{A}'s shelter blows away in a gust. {A:they} just stares at the sky.", "down", { kind: "comic" }),
+    W1("El viento trae a {A} el olor de una hoguera lejana: sabe dónde hay gente.", "The wind carries the smell of a distant fire to {A}: now {A:they} knows where people are.", "xp"),
+    W1("Una ráfaga tira a {A} de una roca.", "A gust throws {A} off a rock.", "wound", { bio: ["mountain", "ruins", "desert"] }),
+    W1("{A} sujeta a {B} cuando el viento casi le lanza al vacío.", "{A} grabs {B} when the wind almost throws {B:them} off the edge.", "bond", { n: 2 })
+  ],
+  moon: [
+    W1("Bajo la luna llena, {A} jura que se ha convertido en lobo. Se pasa la noche aullando.", "Under the full moon, {A} swears {A:they}'s turned into a wolf. {A:they} spends the night howling.", "up", { kind: "comic" }),
+    W1("La luna llena ilumina todo: {A} ve venir a cualquiera desde lejos.", "The full moon lights everything: {A} can see anyone coming from far away.", "xp"),
+    W1("{A} y {B} se quedan mirando la luna en silencio. Algo cambia entre ellos.", "{A} and {B} stare at the moon in silence. Something changes between them.", "bond", { n: 2 }),
+    W1("Con tanta luz, {A} no consigue esconderse.", "With so much light, {A} can't find anywhere to hide.", "down"),
+    W1("Algo aúlla a la luna cerca de {A}. No es un lobo.", "Something howls at the moon near {A}. It isn't a wolf.", "down")
+  ]
+};
 // Rasgo del mundo: uno por partida, cambia el ambiente entero.
 export const WORLD = {
   drought:   { es: "Año de sequía", en: "Year of drought", d: L("El agua escasea en todas partes.", "Water is scarce everywhere."), water: 0.5 },

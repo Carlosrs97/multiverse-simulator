@@ -362,6 +362,7 @@ function evHTML(st, fresh) {
   })() : "";
   const tags = [...out, ...ztags,
     ...invGroups(ev.got).map(([k, n]) => itemTag(k, tx("gets") + (n > 1 ? ` ${n}×` : ""))),
+    ev.wx && LIFE.WEATHER[ev.wx] ? `<span class="tag" style="color:${LIFE.WEATHER[ev.wx].c}">${icon("cloud")}<span>${esc(LIFE.WEATHER[ev.wx][S.lang])}</span></span>` : "",
     ev.earned && TRAITS[ev.earned[1]] ? `<span class="tag" style="color:${TRAITS[ev.earned[1]].c}">${icon("star")}<span>${esc(P(ev.earned[0]).name)} · ${esc(TRAITS[ev.earned[1]].n[S.lang])}</span></span>` : "",
     ev.nick && ev.nick[1] ? `<span class="tag nick-tag">${icon("star")}<span>«${esc(ev.nick[1][S.lang])}»</span></span>` : "",
     ev.inherit != null ? `<span class="tag" style="color:#c9a46a">${icon("save")}<span>${esc(T2("Hereda sus cosas: ", "Inherits their things: ") + P(ev.inherit).name)}</span></span>` : "",
@@ -700,7 +701,7 @@ function buildMap() {
     <clipPath id="mapClip"><rect width="${W}" height="${H}" rx="16"/></clipPath></defs>
     <g clip-path="url(#mapClip)">${zones}<g id="mapTerr"></g><path class="grid" d="${Array.from({ length: M2.w - 1 }, (_, i) => `M${(i + 1) * 100} 0V${H}`).join("")}${Array.from({ length: M2.h - 1 }, (_, i) => `M0 ${(i + 1) * 100}H${W}`).join("")}"/>
     <rect id="mapHl" width="96" height="96" rx="10" fill="none" opacity="0"/><g id="mapGraves"></g><g id="mapBases"></g><g id="mapWalk"></g><g id="mapBeast"></g>${GM().noStorm ? "" : `<rect width="${W}" height="${H}" fill="url(#stPat)" mask="url(#stMask)" class="storm"/><circle id="stNext" fill="none"/><circle id="stRing" fill="none"/>`}</g></svg>
-    <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g><g id="mapArmies">${armies}</g><g id="mapBattle"></g></svg></div>
+    <svg class="mapdots" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g id="mapDots">${dots}</g><g id="mapArmies">${armies}</g><g id="mapBattle"></g></svg><div class="wxfx" id="wxfx" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="fl"></i><span class="wxlbl" id="wxLbl"></span></div></div>
     <div class="mtip" id="mapTip" hidden></div>
     <div class="legend">${Object.entries(bio).filter(([k]) => M2.zones.some((z) => z.bio === k)).map(([, b]) => `<span><i style="background:${b.c}"></i>${esc(b.n[S.lang])}</span>`).join("")}${GM().noStorm ? "" : `<span><i class="lst"></i>${esc(stormTx("lbl"))}</span><span><i class="lnext"></i>${esc(tx("nextStorm"))}</span>`}<span><svg class="ico"><use href="#i-base"/></svg>${esc(tx("baseLbl"))}</span>${GM().zombies ? `<span><i class="lwalk"></i>${esc(tx("walkersLbl"))}</span>` : ""}${GM().territory ? `<span><i class="lterr"></i>${esc(tx("terrLbl"))}</span>` : ""}${M2.zones.some((z) => z.comm) ? `<span><i class="lcomm"></i>${esc(tx("commLbl"))}</span>` : ""}<span><i class="lgrave"></i>${esc(tx("graveLbl"))}</span></div>`;
   box.hidden = false;
@@ -781,6 +782,17 @@ function bindMapHover() {
   svg.addEventListener("pointerdown", show);
   svg.addEventListener("pointerleave", () => { last = null; tip.hidden = true; svg.classList.remove("focus"); svg.querySelectorAll(".pd.mate").forEach((d) => d.classList.remove("mate")); });
 }
+// La capa del tiempo ocupa exactamente el dibujo del mapa (no los márgenes de alrededor).
+function fitWx() {
+  const fx = $("wxfx"), base = document.querySelector(".mapbase"), stage = document.querySelector(".mapstage");
+  if (!fx || !base || !stage) return;
+  const a = base.getBoundingClientRect(), s0 = stage.getBoundingClientRect();
+  // El dibujo conserva sus proporciones dentro del svg: se calcula el área real que ocupa.
+  const vb = base.viewBox.baseVal, k = Math.min(a.width / vb.width, a.height / vb.height), w = vb.width * k, h = vb.height * k;
+  fx.style.left = `${a.left - s0.left + (a.width - w) / 2}px`; fx.style.top = `${a.top - s0.top + (a.height - h) / 2}px`;
+  fx.style.width = `${w}px`; fx.style.height = `${h}px`; fx.style.right = fx.style.bottom = "auto";
+}
+window.addEventListener("resize", () => { if (game && game.map) fitWx(); });
 function updateMap() {
   if (!game.map || idx < 0) return;
   const st = game.steps[idx], s = st.s, m = s.m, bio = GM().biomes;
@@ -878,6 +890,16 @@ function updateMap() {
       }).join("");
       return shown + (list.length > 6 ? `<text class="walkn" x="${Z.x * 100 + 66}" y="${Z.y * 100 + 96}">+${list.length - 6}</text>` : "");
     }).join(""));
+  }
+  // Tiempo sobre el mapa: lluvia, nieve, niebla, calor, tormenta, viento, luna llena; y la noche.
+  if ($("wxfx")) {
+    let wk = null, ph = null; for (let h = idx; h >= 0 && (!wk || !ph); h--) { const x = game.steps[h]; if (!wk && x.w) wk = x.w; if (!ph && x.type === "phase") ph = x.ph; }
+    const fx = $("wxfx"), night = ph === "n" || wk === "moon";
+    fitWx();
+    const cls = `wxfx${wk ? " wx-" + wk : ""}${night ? " night" : ""}`;
+    if (fx.dataset.c !== cls) { fx.className = cls; fx.dataset.c = cls; }
+    const wx = wk && LIFE.WEATHER[wk]; $("wxLbl").textContent = wx ? wx[S.lang] : "";
+    if (st.type === "ev" && st.ev.bolt) { fx.classList.remove("bolt"); void fx.offsetWidth; fx.classList.add("bolt"); }
   }
   if ($("mapBeast")) { const bt = s.bt; setHTML($("mapBeast"), bt ? (() => { const Z = game.map.zones[bt[0]]; return `<g class="beast" transform="translate(${Z.x * 100 + 82} ${Z.y * 100 + 70})"><title>${esc(bt[1][S.lang])}</title><circle r="12"/><use href="#i-paw" x="-8" y="-8" width="16" height="16"/></g>`; })() : ""); }
   const z = st.type === "ev" ? st.ev.z : null, glob = st.type === "ev" && st.ev.kind === "global";

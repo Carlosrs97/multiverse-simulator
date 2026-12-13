@@ -1145,9 +1145,36 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     }
     if (WX.lightning && MAP && Math.random() < 0.25) {
       const v = pick(alive().filter((q) => ["mountain", "meadow", "desert", "lake"].includes(MAP.zones[q.z].bio) && !baseHere(q)));
-      if (v) { if (Math.random() < 0.3 * lethalMul && alive().length > 2) lpush([v], LF.WT.lightning, "global", { die: true, must: true }); else lpush([v], LF.WT.lightningMiss, "comic", { pri: 1 }); }
+      if (v) { if (Math.random() < 0.3 * lethalMul && alive().length > 2) lpush([v], LF.WT.lightning, "global", { die: true, must: true, wx: "storm", bolt: true }); else lpush([v], LF.WT.lightningMiss, "comic", { pri: 1, wx: "storm", bolt: true }); }
     }
     if (W === "moon" && Math.random() < 0.15) { const p = pick(alive()); if (p) lpush([p], LF.WT.moonMad, "comic", { pri: 0 }); }
+    // Eventos propios del tiempo que hace.
+    if (LF.WEATHER_EV && LF.WEATHER_EV[W]) {
+      const tries = W === "sun" ? 1 : 2;
+      for (let k = 0; k < tries; k++) {
+        if (Math.random() > (W === "sun" ? 0.25 : 0.5)) continue;
+        const outside = shuffle(alive().filter((q) => !baseHere(q)));
+        const p = outside[0]; if (!p) break;
+        const zb = MAP ? MAP.zones[p.z].bio : null;
+        const opts = LF.WEATHER_EV[W].filter((e) => (!e.bio || !zb || e.bio.includes(zb)) && (e.n === 1 || zoneMates(p).length) && (e.fx !== "die" || alive().length > 3));
+        if (!opts.length) continue;
+        const tot = opts.reduce((s2, e) => s2 + e.w * (e.fx === "die" ? lethalMul : 1), 0); let x = Math.random() * tot, e = opts[0];
+        for (const o of opts) { x -= o.w * (o.fx === "die" ? lethalMul : 1); if (x <= 0) { e = o; break; } }
+        const q = e.n === 2 ? pick(zoneMates(p)) : null, ids = q ? [p, q] : [p];
+        const o = { pri: e.fx === "die" ? 3 : 1, wx: W, z: MAP ? p.z : null };
+        if (e.fx === "die") o.die = true, o.must = true;
+        else if (e.fx === "wound") p.wounds = Math.min(3, p.wounds + 1);
+        else if (e.fx === "water") { if (give(p, "water")) o.got = "water"; p.thirst = 0; }
+        else if (e.fx === "food") { if (give(p, "food")) o.got = "food"; p.hunger = 0; }
+        else if (e.fx === "up") moodBy(p, 8);
+        else if (e.fx === "down") moodBy(p, -6);
+        else if (e.fx === "bond" && q && cfg.rel) X.both(p, q, 15);
+        else if (e.fx === "lose" && p.inv.length) { const it = p.inv.splice(ri(p.inv.length), 1)[0]; o.used = it; }
+        else if (e.fx === "xp") X.lv(p, 1);
+        else if (e.fx === "hide") moodBy(p, 4);
+        lpush(ids, e.t, e.kind || (e.fx === "die" ? "global" : e.fx === "wound" ? "worse" : e.fx === "bond" ? "ally" : e.fx === "up" || e.fx === "water" || e.fx === "food" ? "lift" : "weather"), o);
+      }
+    }
     // Bestia legendaria
     if (beast && beast.alive && MAP) {
       if (Math.random() < 0.6) beast.z = pick(MAP.adj[beast.z]);
@@ -1366,6 +1393,8 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
       if (e.beastSlain) ev.beastSlain = ids[0].id;
       if (e.broke) ev.broke = true;
       if (e.al != null) ev.tribe = [e.al, tribes.get(e.al)];
+      if (e.wx) ev.wx = e.wx;
+      if (e.bolt) ev.bolt = true;
       if (e.die) { ev.noRise = !!e.noRise; kill(ids[0], e.killer || null, ph, ev, dead); if (e.killer) e.killer.kills++; }
       steps.push({ type: "ev", ev, left: alive().length, s: snap() }); cur = null;
     }
