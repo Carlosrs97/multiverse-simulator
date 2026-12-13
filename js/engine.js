@@ -32,6 +32,45 @@ const clamp = (v, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const weighted = (list, mul = () => 1) => list.map((t) => [t, (t.w || 1) * mul(t)]).filter((x) => x[1] > 0).map(([t, w]) => [t, Math.random() ** (1 / w)]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
 
+// Mapa personalizado: cuadrícula hecha a mano en el editor.
+// data = { name, w, h, cells: [{ b: bioma, v?: vacía, n?: nombre, sp?: lugar especial, c?: comunidad, s?: salida,
+//   home?: casa (1..), e?: fin de la tormenta, l?: guarida de la bestia, r?: riqueza (0.4 | 1 | 1.7), d?: peligro }] }
+const BIO_FALLBACK = { city: "ruins", suburb: "meadow" };
+export function buildCustomMap(data, M) {
+  const B = M.biomes || {}, first = Object.keys(B)[0] || "meadow";
+  const fix = (b) => (B[b] ? b : B[BIO_FALLBACK[b]] ? BIO_FALLBACK[b] : first);
+  const zones = [], count = {};
+  for (let y = 0; y < data.h; y++) for (let x = 0; x < data.w; x++) {
+    const c = data.cells[y * data.w + x] || {};
+    if (c.v) continue;
+    const bio = fix(c.b), k = (count[bio] = (count[bio] || 0) + 1);
+    const bn = B[bio] ? B[bio].n : L(bio, bio);
+    const name = c.n && String(c.n).trim() ? L(String(c.n).trim().slice(0, 24), String(c.n).trim().slice(0, 24)) : L(`${bn.es} ${k}`, `${bn.en} ${k}`);
+    const z = { x, y, bio, name };
+    if (c.sp) z.special = { k: c.sp, used: false };
+    if (c.c) z.comm = true;
+    if (c.s) z.spawn = true;
+    if (c.home) z.home = c.home;
+    if (c.e) z.stormEnd = true;
+    if (c.l) z.lair = true;
+    if (c.r) z.rich = c.r;
+    if (c.d) z.danger = true;
+    zones.push(z);
+  }
+  if (!zones.length) zones.push({ x: 0, y: 0, bio: first, name: L("Centro", "Center") });
+  const adj = zones.map((z) => zones.map((o, i) => [o, i]).filter(([o]) => Math.abs(o.x - z.x) + Math.abs(o.y - z.y) === 1).map(([, i]) => i));
+  // Islas: cada grupo de casillas separado se une por un paso al grupo principal, para que nadie quede aislado.
+  for (;;) {
+    const seen = new Set([0]), st = [0];
+    while (st.length) { const i = st.pop(); for (const j of adj[i]) if (!seen.has(j)) { seen.add(j); st.push(j); } }
+    if (seen.size === zones.length) break;
+    let best = null;
+    for (const i of seen) for (let j = 0; j < zones.length; j++) if (!seen.has(j)) { const d = Math.abs(zones[i].x - zones[j].x) + Math.abs(zones[i].y - zones[j].y); if (!best || d < best[2]) best = [i, j, d]; }
+    adj[best[0]].push(best[1]); adj[best[1]].push(best[0]);
+  }
+  return { w: data.w, h: data.h, zones, adj, custom: true, name: data.name || "", beasts: data.beasts };
+}
+
 // Semilla: la misma semilla, el mismo reparto y los mismos ajustes dan exactamente la misma partida.
 export function seededRandom(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 export function simulate(M, cast, size, cfgIn = {}, extra = {}) {
@@ -68,7 +107,8 @@ function simulateCore(M, cast, size, cfgIn = {}, extra = {}) {
 
   // ---- mapa (modo experimental) ----
   // Zonas con bioma, tormenta que se cierra y bases. Solo interactúa quien está en la misma zona.
-  const MAP = M.map ? M.genMap(n) : null;
+  const MAP = M.map ? (cfg.customMap ? buildCustomMap(cfg.customMap, M) : M.genMap(n)) : null;
+  const CUSTOM = !!(MAP && MAP.custom);
   const zc = (z) => ({ x: MAP.zones[z].x * 100 + 50, y: MAP.zones[z].y * 100 + 50 });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let storm = null;
@@ -85,7 +125,8 @@ function simulateCore(M, cast, size, cfgIn = {}, extra = {}) {
   let nextBase = 0;
   if (MAP) {
     MAP.zones.forEach((_, i) => { terr[i] = -1; });
-    const c = zc(ri(MAP.zones.length));
+    const endZ = CUSTOM ? MAP.zones.findIndex((zz) => zz.stormEnd) : -1;
+    const c = zc(endZ >= 0 ? endZ : ri(MAP.zones.length));
     const r0 = Math.max(...MAP.zones.map((_, z) => dist(zc(z), c))) + 60;
     storm = { cx: c.x, cy: c.y, r: r0, r0 };
     // Se cae en paracaídas: cada equipo (o cada persona sola) en una zona al azar.
@@ -94,8 +135,15 @@ function simulateCore(M, cast, size, cfgIn = {}, extra = {}) {
       const key = (size > 1 && M.teams) || M.houses ? "g" + p.g : "p" + p.id;
       if (!spot.has(key)) {
         // Cada casa (o equipo) empieza en una zona distinta mientras haya sitio.
-        const free = MAP.zones.map((_, i) => i).filter((i) => !used.has(i) && MAP.zones[i].bio !== "lake");
-        const z = free.length ? free[ri(free.length)] : ri(MAP.zones.length);
+        // Mapa personalizado: castillo propio de la casa, o una de las salidas marcadas.
+        const home = CUSTOM && M.houses ? MAP.zones.findIndex((zz) => zz.home === p.g + 1) : -1;
+        const spawns = CUSTOM ? MAP.zones.map((_, i) => i).filter((i) => MAP.zones[i].spawn) : [];
+        // Si hay menos salidas que grupos, también se usan las zonas de alrededor de cada salida.
+        const groups = new Set(P.map((q) => ((size > 1 && M.teams) || M.houses ? "g" + q.g : "p" + q.id))).size;
+        const near = spawns.length && spawns.length < groups ? [...new Set(spawns.flatMap((i) => MAP.adj[i]))].filter((i) => !spawns.includes(i) && MAP.zones[i].bio !== "lake") : [];
+        const pool0 = spawns.length ? (used.size < spawns.length || !near.length ? spawns : near) : MAP.zones.map((_, i) => i).filter((i) => MAP.zones[i].bio !== "lake");
+        const free = pool0.filter((i) => !used.has(i));
+        const z = home >= 0 ? home : free.length ? free[ri(free.length)] : pool0.length ? pool0[ri(pool0.length)] : ri(MAP.zones.length);
         used.add(z); spot.set(key, z);
       }
       p.z = spot.get(key);
@@ -441,6 +489,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
       if (t.love && a.goal && a.goal.t === "love") m *= 2;
       if (t.love && W === "moon") m *= 1.5;
     }
+    if (CUSTOM && MAP.zones[a.z] && MAP.zones[a.z].danger && t.k.includes(0) && !t.by.length) m *= 2.2;
     return m * stratMul(a, t);
   };
   // Estrategia: cada persona hace lo que tiene sentido según su plan.
@@ -587,8 +636,9 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         p.hunger += 0.5 * (atBase ? 0.5 : 1);
         // Buscar agua y comida: es fácil encontrar algo, sobre todo con buen terreno o desde la base.
         const [fw, ff] = FORAGE[bio] || [0.45, 0.35], boost = (atBase ? 1.5 : 1) * (has(p, "wise") ? 1.3 : 1);
-        if (Math.random() < fw * boost * (LF ? WMUL().water || 1 : 1) && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
-        if (Math.random() < ff * boost * (LF ? WMUL().food || 1 : 1) && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
+        const rich = CUSTOM ? MAP.zones[p.z].rich || 1 : 1;
+        if (Math.random() < fw * boost * rich * (LF ? WMUL().water || 1 : 1) && give(p, "water")) evs.push({ p, text: SV.forageWater, kind: "forage", pri: 0, got: "water" });
+        if (Math.random() < ff * boost * rich * (LF ? WMUL().food || 1 : 1) && give(p, "food")) evs.push({ p, text: SV.forageFood, kind: "forage", pri: 0, got: "food" });
         if (bio === "lake" || bio === "swamp") p.thirst = 0; // junto al agua no se pasa sed
         // Con cantimplora siempre se bebe a tiempo.
         if (p.thirst >= 2 && p.inv.includes("water")) { p.inv.splice(p.inv.indexOf("water"), 1); p.thirst = 0; evs.push({ p, text: SV.drink, kind: "drink", pri: 0, used: "water" }); }
@@ -1016,7 +1066,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     if (MODS.includes("couples") && cfg.rel) { const singles = shuffle(P.filter((p) => p.partner == null)); for (let i = 0; i + 1 < singles.length; i += 2) if (X.compat(singles[i], singles[i + 1]) || cfg.romance === "free") X.couple(singles[i], singles[i + 1]); }
     if (MODS.includes("relics") && M.items && CO) for (const p of P) if (Math.random() < 0.3) give(p, pick(CO.SPECIAL_IDS.filter((i) => M.items[i])));
     // Lugares especiales
-    if (MAP) {
+    if (MAP && !CUSTOM) {
       const kinds = shuffle(Object.keys(LF.PLACES).filter((k) => !LF.PLACES[k].modes || LF.PLACES[k].modes.includes(M.id)));
       let placed = 0;
       for (const k of kinds) {
@@ -1025,10 +1075,13 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
         if (!zs.length) continue;
         const z = pick(zs); MAP.zones[z].special = { k, used: false }; placed++;
       }
-      // Bestia legendaria
-      if (Math.random() < 0.45 || WMUL().beast || MODS.includes("beasts")) {
+    }
+    if (MAP) {
+      // Bestia legendaria (en un mapa personalizado, sale de su guarida si la hay)
+      const lair = CUSTOM ? MAP.zones.findIndex((zz) => zz.lair) : -1;
+      if (lair >= 0 || (!CUSTOM || MAP.beasts !== false) && (Math.random() < 0.45 || WMUL().beast || MODS.includes("beasts"))) {
         const set = LF.BEAST[M.houses ? "casas" : M.zombies ? "zombis" : "arena"];
-        const [es, en] = pick(set); beast = { z: ri(MAP.zones.length), t: { es, en }, name: null, kills: 0, alive: true, seen: false };
+        const [es, en] = pick(set); beast = { z: lair >= 0 ? lair : ri(MAP.zones.length), t: { es, en }, name: null, kills: 0, alive: true, seen: false };
       }
     }
   }

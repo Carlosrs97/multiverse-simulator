@@ -90,6 +90,12 @@
   <symbol id="i-elixir" viewBox="0 0 24 24"><path d="M10 3h4M10.5 3v5L6 16a4 4 0 0 0 3.5 5h5A4 4 0 0 0 18 16l-4.5-8V3"/><path d="M8 15h8"/><circle cx="11" cy="18" r=".8" fill="currentColor"/><circle cx="14" cy="17" r=".6" fill="currentColor"/></symbol>
   <symbol id="i-nightvision" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="7" rx="3"/><circle cx="8" cy="12.5" r="2"/><circle cx="16" cy="12.5" r="2"/><path d="M12 9V6"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6v4H9z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
 </svg>
 
@@ -181,6 +187,7 @@
 
   <div class="step"><span>1</span><h2 data-i="step1">Elige universo</h2></div>
   <div class="modes" role="radiogroup" id="modes"></div>
+  <div class="mapbar" id="mapBar"></div>
 
   <div class="step"><span>2</span><h2 data-i="step2">Participantes</h2></div>
   <section class="board">
@@ -206,6 +213,13 @@
   <div class="adslot" data-slot="home" hidden></div>
   <section class="about" id="about"></section>
 </main>
+<div class="modal" id="mapEd" hidden>
+  <div class="sheet mesheet" role="dialog" aria-modal="true" aria-labelledby="meTitle">
+    <div class="sheethead"><h2 id="meTitle">Editor de mapas</h2><button class="iconbtn" type="button" id="meClose" aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button></div>
+    <div id="meBody"></div>
+    <div class="sheetfoot mefoot" id="meFoot"></div>
+  </div>
+</div>
 <div class="modal" id="cfg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
     <div class="sheethead"><h2 id="cfgTitle" data-i="cfgTitle">Ajustes de la partida</h2><button class="iconbtn" type="button" id="cfgClose"><svg class="ico"><use href="#i-x"/></svg></button></div>

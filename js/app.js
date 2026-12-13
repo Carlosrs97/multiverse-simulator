@@ -4,6 +4,7 @@ import { initAds, fillAd, adsOn, openPrivacyChoices } from "./ads.js";
 import { MODES, REL, MEMORY_TEXT, MEMORY_LABEL, SURVIVAL_TEXT, FINALE, ARCS, ARC_TAGS, ARC_NAMES, ILLNESS, COMP, LIFE } from "./modes/index.js";
 import { UI } from "./i18n.js";
 import { sfx, setMuted, ambient } from "./audio.js";
+import { initMapEditor, openEditor } from "./mapeditor.js";
 import { TRAITS, TRAIT_IDS, randomTraits, ESCAPE_TEXT } from "./traits.js";
 
 const SAMPLE = [["Lucía","f"],["Mateo","m"],["Valeria","f"],["Hugo","m"],["Martina","f"],["Leo","m"],["Sofía","f"],["Daniel","m"],["Paula","f"],["Álvaro","m"],["Carmen","f"],["Iker","m"],["Noa","f"],["Bruno","m"],["Irene","f"],["Marcos","m"],["Alba","f"],["Diego","m"],["Julia","f"],["Pablo","m"],["Lola","f"],["Adrián","m"],["Vega","x"],["Nico","m"]];
@@ -115,6 +116,19 @@ function renderModes() {
   $("modes").innerHTML = Object.values(MODES).filter((m) => !m.hidden).map((m) =>
     `<button type="button" class="mode" role="radio" aria-checked="${m.id === S.mode}" data-m="${m.id}" style="--c:${m.color}">${ICONS[m.id] || ""}<b>${m.name[S.lang]}${m.experimental ? ` <em class="exp">${esc(tx("experimental"))}</em>` : ""}</b><span>${m.desc[S.lang]}</span></button>`).join("");
 }
+// Mapas personalizados: elegir uno, crear uno nuevo o editar el elegido.
+function mapList() { return Array.isArray(S.maps) ? S.maps : (S.maps = []); }
+function selMap() { return mapList().find((m) => m.id === S.mapSel) || null; }
+function renderMapBar() {
+  const bar = $("mapBar"); if (!bar) return;
+  if (!PMv().map) { bar.innerHTML = ""; return; }
+  const cur = selMap();
+  bar.innerHTML = `<span class="mbl">${icon("map")}${esc(T2("Mapa", "Map"))}</span>
+    <select id="mapSel" aria-label="${esc(T2("Mapa de la partida", "Game map"))}"><option value="">${esc(T2("Generado al azar", "Randomly generated"))}</option>${mapList().map((m) => `<option value="${m.id}"${m.id === S.mapSel ? " selected" : ""}>${esc(m.name)} (${m.w}×${m.h})</option>`).join("")}</select>
+    ${cur ? `<button type="button" class="btn" id="mapEdit">${icon("gear")}${esc(T2("Editar", "Edit"))}</button>` : ""}
+    <button type="button" class="btn" id="mapNew">${icon("plus")}${esc(T2("Crear mapa", "Create map"))}</button>`;
+}
+const PMv = () => (M().mapVariant ? MODES[M().mapVariant] : M());
 function renderSizes() {
   $("sizeLbl").textContent = M().sizeLabel[S.lang];
   $("sizes").innerHTML = M().sizes.map((n) => `<button type="button" data-size="${n}" aria-pressed="${n === size()}">${n}</button>`).join("");
@@ -271,6 +285,7 @@ function openTraits(i) { trTarget = i; renderTraitSheet(); $("trSheet").hidden =
 function closeTraits() { $("trSheet").hidden = true; document.body.style.overflow = ""; const i = trTarget; trTarget = null; renderGroups(); $("groups").querySelector(`[data-traits="${i}"]`)?.focus(); }
 
 function applyLang() {
+  if (typeof renderMapBar === "function" && $("mapBar")) renderMapBar();
   document.documentElement.lang = S.lang;
   document.querySelectorAll("[data-i]").forEach((e) => { const v = UI[S.lang][e.dataset.i]; if (typeof v === "string") e.textContent = v; });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === S.lang));
@@ -1064,7 +1079,8 @@ function startGame(cast, seed) {
   // Todos los universos se juegan con mapa.
   const PM = M().mapVariant ? MODES[M().mapVariant] : M();
   const seedIn = seed || parseInt(S.cfg.seed, 10) || undefined;
-  game = simulate(PM, cast, size(), { ...S.cfg, seed: seedIn }, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS, comp: COMP, life: LIFE });
+  const cmap = PM.map && selMap() ? { name: selMap().name, w: selMap().w, h: selMap().h, cells: selMap().cells, beasts: selMap().beasts } : null;
+  game = simulate(PM, cast, size(), { ...S.cfg, seed: seedIn, customMap: cmap }, { rel: REL, memText: MEMORY_TEXT, randomTraits, escape: ESCAPE_TEXT, surv: SURVIVAL_TEXT, finale: FINALE, arcs: ARCS, comp: COMP, life: LIFE });
   game.cast = cast; game.bet = named().some((p) => p.name === S.bet) ? S.bet : null;
   idx = -1; $("toast").textContent = "";
   buildMap();
@@ -1098,7 +1114,7 @@ function storyText() {
 $("modes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   S.mode = b.dataset.m; document.body.dataset.mode = S.mode; save();
-  sfx.phase(); renderModes(); renderSizes(); renderGroups();
+  sfx.phase(); renderModes(); renderSizes(); renderGroups(); renderMapBar();
 });
 $("sizes").addEventListener("click", (e) => {
   const b = e.target.closest("[data-size]"); if (!b) return;
@@ -1144,6 +1160,21 @@ $("pasteAdd").addEventListener("click", () => {
   $("pasteBox").value = ""; $("pasteAdd").closest("details").open = false; save(); renderGroups();
 });
 $("start").addEventListener("click", () => { if (!problem()) startGame(named()); });
+$("mapBar").addEventListener("change", (e) => { if (e.target.id === "mapSel") { S.mapSel = e.target.value; save(); sfx.tick(); renderMapBar(); } });
+$("mapBar").addEventListener("click", (e) => {
+  if (e.target.closest("#mapNew")) openEditor(null);
+  else if (e.target.closest("#mapEdit") && selMap()) openEditor(selMap());
+});
+initMapEditor({
+  lang: () => S.lang, esc, icon, tick: () => sfx.tick(),
+  biomes: () => PMv().biomes || {}, bioArt: (b) => BIO_ART[b] || "", places: () => LIFE.PLACES,
+  mode: () => PMv().id, houses: () => !!PMv().houses, houseName: (k) => { try { const n = M().groupName ? M().groupName(k, []) : null; return n ? n[S.lang] : T2("Casa ", "House ") + (k + 1); } catch (e) { return T2("Casa ", "House ") + (k + 1); } },
+  exists: (id) => mapList().some((m) => m.id === id),
+  save: (m) => { const l = mapList(), i = l.findIndex((x) => x.id === m.id); if (i >= 0) l[i] = m; else l.push(m); S.mapSel = m.id; save(); },
+  remove: (id) => { S.maps = mapList().filter((m) => m.id !== id); if (S.mapSel === id) S.mapSel = ""; save(); },
+  onClose: () => renderMapBar()
+});
+renderMapBar();
 // Apuesta: a quién crees que va a ganar.
 function fillBet() { const sel = $("bet"); if (!sel) return; const names = named().map((p) => p.name); if (!names.includes(S.bet)) S.bet = ""; sel.innerHTML = `<option value="">${esc(T2("Sin apuesta", "No bet"))}</option>` + names.map((n) => `<option${n === S.bet ? " selected" : ""}>${esc(n)}</option>`).join(""); }
 $("bet").addEventListener("focus", fillBet); $("bet").addEventListener("mousedown", fillBet);

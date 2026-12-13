@@ -673,3 +673,47 @@ body[data-mode=casas] .pod>b,body[data-mode=casas] .pod .pv{filter:brightness(.5
 @media(max-width:720px){.betlbl span{display:none}.betsel{max-width:110px}}
 body[data-mode=casas] .chron p,body[data-mode=casas] .achv li{color:#ead9b0}
 body[data-mode=casas] .chron h4,body[data-mode=casas] .achv h4{color:#ead9b0}
+
+/* Mapas personalizados */
+.mapbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r)}
+.mapbar .mbl{display:inline-flex;align-items:center;gap:6px;font:700 15px var(--fd);color:var(--acc2)}
+.mapbar select{min-height:44px;max-width:260px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px}
+.mesheet{width:min(1100px,100%)}
+.metop{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;margin-bottom:12px}
+.mef{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.mef input,.mef select{min-height:42px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px}
+.mesz{display:flex;align-items:center;gap:6px}.mesz b{min-width:22px;text-align:center;font-size:18px;color:var(--ink)}.mesz em{font-style:normal}
+.mebtns{display:flex;flex-wrap:wrap;gap:8px}
+.metools{margin-bottom:12px}
+.mewrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.mestage{display:flex;flex-direction:column;gap:6px}
+.megrid{width:100%;max-height:62vh;border-radius:14px;touch-action:none;cursor:crosshair;background:#0b0b0b;user-select:none}
+.megrid .men{font:700 12px var(--fb);fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.75);stroke-width:3px;pointer-events:none}
+.megrid .meh{font:800 9px var(--fb);fill:#fff;text-anchor:middle;pointer-events:none}
+.megrid .megl{stroke:rgba(0,0,0,.35);stroke-width:2;fill:none;pointer-events:none}
+.megrid .mev rect{fill:#121212}.megrid .mev path{stroke:#2c2c2c;stroke-width:3}
+.megrid .mesel{fill:none;stroke:#fff;stroke-width:4;stroke-dasharray:10 6;pointer-events:none}
+.megrid use{fill:none;stroke:currentColor;stroke-width:2.2}
+.mestats{color:var(--mute)}
+.meside{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg2)}
+.meside>b{font:700 16px var(--fd)}
+.mehint{color:var(--mute);font-size:13px;margin:0}
+.mehint.bad{color:#ff7a6b}
+.mepal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mepal button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px;text-align:left}
+.mepal button[aria-pressed=true]{border-color:var(--acc2);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc2) 45%,transparent)}
+.mepal i{width:18px;height:18px;border-radius:5px;flex:none;border:1px solid rgba(0,0,0,.4)}
+.mepal i.void{background:repeating-linear-gradient(45deg,#111 0 4px,#333 4px 8px)}
+.mechk{display:flex;flex-direction:column;gap:6px}
+.mecb{display:flex;align-items:center;gap:8px;font-size:14px;min-height:32px}
+.mecb input{width:20px;height:20px;accent-color:var(--acc2)}
+.meleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+.meleg b{width:100%;color:var(--ink);font-size:13px}
+.meleg span{display:inline-flex;align-items:center;gap:4px}.meleg .ico{width:14px;height:14px}
+.meshare{margin-top:14px}
+.meshare summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.meshare textarea{width:100%;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px ui-monospace,monospace;margin:6px 0}
+.mefoot{display:flex;gap:8px;align-items:center}.mefoot .sp{flex:1}
+.btn.danger{color:#ff7a6b;border-color:rgba(255,122,107,.4)}
+@media(max-width:820px){.mewrap{grid-template-columns:1fr}.megrid{max-height:52vh}}
+body[data-mode=casas] .meside{--ink:var(--inkd);--mute:var(--inkm);--line:var(--linep);--bg2:rgba(255,248,225,.5);--panel:rgba(255,248,225,.7);color:var(--inkd)}
