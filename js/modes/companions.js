@@ -25,7 +25,7 @@ export const PETS = {
   boar:  { es: "Jabalí",  en: "Boar",   k: L("el jabalí", "the boar"),      c: "#8a6a50", guard: 0.35, pow: 1.5, hunt: 0.15, tame: 0.6, bio: ["forest", "swamp"], w: 0.4, modes: ["mapa"] }
 };
 export const MYTH_NAMES = ["Ignis", "Aurora", "Valkar", "Selene", "Ébano", "Zafiro", "Nímbor", "Astra", "Fénrir", "Ámbar"];
-export const PET_NAMES = ["Sombra", "Trueno", "Luna", "Colmillo", "Ceniza", "Brisa", "Niebla", "Rayo", "Garra", "Bruma", "Canela", "Tizón", "Duna", "Eco", "Humo", "Lince", "Pimienta", "Rocío", "Sable", "Tormenta", "Bellota", "Cometa", "Fantasma", "Mostaza", "Galleta", "Orión", "Kira", "Toby", "Nala", "Thor"];
+export const PET_NAMES = ["Sombra", "Luna", "Colmillo", "Ceniza", "Brisa", "Rayo", "Garra", "Bruma", "Canela", "Tizón", "Duna", "Eco", "Humo", "Lince", "Pimienta", "Rocío", "Sable", "Bellota", "Cometa", "Fantasma", "Mostaza", "Galleta", "Orión", "Kira", "Toby", "Nala", "Thor"];
 
 // ---------- estrategias ----------
 // Cada persona empieza con una estrategia según su personalidad. Cuando la situación aprieta

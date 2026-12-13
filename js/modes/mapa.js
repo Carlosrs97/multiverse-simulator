@@ -79,7 +79,7 @@ const WATER = ["lake", "swamp"], GREEN = ["forest", "meadow"], ROCK = ["mountain
 const reused = arena.T.filter((t) => /[dn]/.test(t.ph) && !/Cornucopia|riada|flood/.test(t.es + t.en)).map((t) => {
   const tx = t.es;
   const bio = /río|arroyo|riada/.test(tx) ? WATER : /árbol|arbustos|conejo|raíces|claro/.test(tx) ? GREEN : /cueva|barranco|pozo/.test(tx) ? ROCK : null;
-  return { ...t, ph: t.ph.replace(/[^dn]/g, ""), bio };
+  return { ...t, ph: t.ph.replace(/[^dn]/g, ""), bio: t.bio || bio };
 });
 
 const OWN = [

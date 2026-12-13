@@ -32,6 +32,44 @@ const clamp = (v, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const weighted = (list, mul = () => 1) => list.map((t) => [t, (t.w || 1) * mul(t)]).filter((x) => x[1] > 0).map(([t, w]) => [t, Math.random() ** (1 / w)]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
 
+// ---- Coherencia: en qué terreno y con qué tiempo tiene sentido un texto ----
+// Se deduce de las palabras del propio texto (en español), una sola vez por texto.
+const CTX_BIO = [
+  [/\blago|laguna|embalse|orilla del agua|estanque/, ["lake", "swamp"]],
+  [/pantano|ciénaga|fango|lodazal|cocodrilo|caimán|sanguijuela/, ["swamp", "lake"]],
+  [/\brío\b|\brio\b|arroyo|riachuelo|cascada|la corriente|río abajo|vadea/, ["lake", "swamp", "forest", "meadow", "mountain"]],
+  [/\bcueva|caverna|gruta|estalactita/, ["caves", "mountain"]],
+  [/barranco|precipicio|acantilado|\bcumbre|\bcima\b|ladera|despeña|avalancha|desprendimiento|cornisa|desfiladero/, ["mountain", "caves", "ruins"]],
+  [/\bduna|desierto|cactus|escorpi|oasis|arena ardiente|arenas movedizas/, ["desert"]],
+  [/árbol|\barbol|\bramas?\b|tronco|bosque|maleza|arbustos|hojarasca|\bcopa de|bellotas|setas|piñas/, ["forest", "meadow", "swamp", "mountain", "suburb"]],
+  [/edificio|tejado|azotea|supermercado|farmacia|\bcoches?\b|\bcalles?\b|\bportal\b|ascensor|apartamento|gasolinera|centro comercial|aparcamiento|escaparate|semáforo/, ["city", "suburb", "ruins"]],
+  [/\bruinas?\b|muro derruido|escombros|columnas rotas/, ["ruins", "city", "suburb", "desert"]],
+  [/pradera|hierba alta|campo abierto|trigal|amapolas/, ["meadow", "suburb"]]
+];
+const CTX_WX = [
+  [/lluvia(?! de meteoritos| de flechas| de piedras| de ceniza| de legendarios)|llueve|lloviendo|chaparrón|aguacero|empapad|gotas de agua/, ["rain", "storm"]],
+  [/\bnieve|nevad|escarcha|ventisca|bola de nieve|muñeco de nieve/, ["snow"]],
+  [/\bhelad|congela/, ["snow", "wind", "moon"]],
+  [/niebla|bruma/, ["fog"]],
+  [/\bcalor\b|abrasador|sol de mediodía|insolación|bochorno|sol que derrite/, ["heat", "sun"]],
+  [/luna llena/, ["moon"]],
+  [/\bal sol\b|tomar el sol|bajo el sol|soleado|día despejado/, ["sun", "heat", "wind"]],
+  [/ráfaga|vendaval|el viento (arranca|tira|empuja|se lleva)/, ["wind", "storm"]],
+  [/truenos?\b|relámpago/, ["storm"]]
+];
+const CTX_WX_BAN = [[/estrellas|cielo despejado|cielo estrellado/, ["rain", "storm", "fog", "snow"]]];
+const ctxCache = new WeakMap();
+export function textCtx(t) {
+  if (!t || typeof t !== "object") return {};
+  let c = ctxCache.get(t); if (c) return c;
+  const es = String(t.es || "").toLowerCase();
+  c = {};
+  for (const [re, b] of CTX_BIO) if (re.test(es)) { c.bio = c.bio ? c.bio.filter((x) => b.includes(x)).concat([]) : b.slice(); if (!c.bio.length) c.bio = b.slice(); break; }
+  for (const [re, w] of CTX_WX) if (re.test(es)) { c.wx = w; break; }
+  for (const [re, w] of CTX_WX_BAN) if (re.test(es)) c.ban = w;
+  ctxCache.set(t, c); return c;
+}
+
 // Mapa personalizado: cuadrícula hecha a mano en el editor.
 // data = { name, w, h, cells: [{ b: bioma, v?: vacía, n?: nombre, sp?: lugar especial, c?: comunidad, s?: salida,
 //   home?: casa (1..), e?: fin de la tormenta, l?: guarida de la bestia, r?: riqueza (0.4 | 1 | 1.7), d?: peligro }] }
@@ -489,6 +527,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
       if (t.love && a.goal && a.goal.t === "love") m *= 2;
       if (t.love && W === "moon") m *= 1.5;
     }
+    if (LF && MAP) { const c = textCtx(t); if (c.wx && c.wx.includes(W)) m *= 3; if (c.bio && MAP.zones[a.z] && c.bio.includes(MAP.zones[a.z].bio)) m *= 1.5; }
     if (CUSTOM && MAP.zones[a.z] && MAP.zones[a.z].danger && t.k.includes(0) && !t.by.length) m *= 2.2;
     return m * stratMul(a, t);
   };
@@ -515,13 +554,27 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
   const actorLethal = (a, l) => Math.min(0.95, l * (has(a, "aggressive") ? 1.3 : 1) * (has(a, "kind") || has(a, "cowardly") ? 0.75 : 1) * (1 + cond(a) * 0.12)); // rasgo y estado
 
   const lastVar = new Map();
-  const variant = (text) => {
+  // ¿Encaja este texto (o plantilla) con el terreno de p y el tiempo que hace?
+  const modeBios = MAP ? new Set(MAP.zones.map((z) => z.bio).concat(Object.keys(M.biomes || {}))) : null;
+  function ctxFits(t, p) {
+    if (!MAP || !p) return true;
+    const c = textCtx(t), zb = MAP.zones[p.z] ? MAP.zones[p.z].bio : null;
+    if (c.bio && zb && c.bio.some((b) => modeBios.has(b)) && !c.bio.includes(zb)) return false;
+    if (typeof W !== "undefined" && extra.life) {
+      if (c.wx && !c.wx.includes(W)) return false;
+      if (c.ban && c.ban.includes(W)) return false;
+    }
+    return true;
+  }
+  const variant = (text, who) => {
     if (!Array.isArray(text)) return text;
+    // Solo las versiones que encajan con el terreno y el tiempo de quien protagoniza el evento.
+    if (who && MAP) { const ok = text.filter((v) => ctxFits(v, who)); if (ok.length && ok.length < text.length) text = ok; }
     let i = ri(text.length);
     if (text.length > 1 && lastVar.get(text) === i) i = (i + 1 + ri(text.length - 1)) % text.length;
     lastVar.set(text, i); return text[i];
   };
-  const base = (act, text) => ({ t: variant(text), ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
+  const base = (act, text) => ({ t: variant(text, act[0]), ids: act.map((p) => p.id), k: [], got: [], loot: [], stolen: [], al: null, broke: false, x: null, kind: null, rel: [], lv: [], house: [], stat: [], used: [], mood: [] });
   const pairs = (act) => { const o = []; for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) o.push([act[i], act[j]]); return o; };
 
   // Desesperación por agua o comida. Quien la padece suplica (amable o si hay confianza), roba (astuto)
@@ -814,6 +867,9 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     const z = g.anywhere ? ri(MAP.zones.length) : pick(g.needPeople ? occupied : MAP.zones.map((_, i) => i).filter((i) => inStorm(i)));
     const here = alive().filter((p) => p.z === z);
     const ev = cur = base(g.all ? [] : here.slice(0, 6), g.t);
+    // Un suceso global del clima (ventisca, helada, niebla…) cambia el tiempo del día.
+    let wxChange = null;
+    if (LF) { const c = textCtx(ev.t); if (c.wx && !c.wx.includes(W)) { W = c.wx[0]; wxChange = W; } }
     ev.kind = "global"; ev.z = z; ev.gid = g.id;
     // Quien está en su base (y la base sigue en pie) casi siempre se libra de lo peor.
     const saved = [], w0 = new Map(alive().map((p) => [p, p.wounds]));
@@ -824,7 +880,7 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
     const ok = saved.filter((p) => p.alive).map((p) => p.id);
     ev.out = { k: ev.k.slice(), hurt, safe: ok };
     ev.ids = [...new Set([...ev.k, ...hurt, ...ok, ...ev.ids])].slice(0, 8);
-    steps.push({ type: "ev", ev, left: alive().length, s: snap() });
+    steps.push({ type: "ev", ev, left: alive().length, s: snap(), ...(wxChange ? { w: wxChange } : {}) });
     cur = null;
   }
 
@@ -1818,13 +1874,13 @@ const FORAGE = { city: [0.35, 0.4], suburb: [0.5, 0.45], lake: [0.85, 0.4], swam
           // 1) evento de relaciones, según el nivel de drama
           if (dramaP && Math.random() < dramaP * (has(a, "romantic") || has(a, "charismatic") ? 1.4 : 1) * (MAP && near.length > 1 ? 2 : 1)) {
             const bioR = MAP ? MAP.zones[a.z].bio : null;
-            const fits = (t) => t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bioR));
+            const fits = (t) => t.n <= near.length && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bioR)) && (Array.isArray(t.es) || ctxFits(t, a));
             for (const c of weighted(relPool.filter(fits), (x) => traitMul(a)(x) * fresh(x))) { act = chooseReq(c, near); if (act) { t = c; break; } }
           }
           // 2) evento propio del universo
           if (!t) {
             const bio = MAP ? MAP.zones[a.z].bio : null;
-            const fits = (t) => t.ph.includes(ph.id) && t.n <= (far(t) ? pool.length : near.length) && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bio)) &&
+            const fits = (t) => t.ph.includes(ph.id) && t.n <= (far(t) ? pool.length : near.length) && t.k.length < nAlive && (!t.bio || !MAP || t.bio.includes(bio)) && ctxFits(t, a) &&
               (!t.need || a.inv.includes(t.need)) && (!t.needWound || a.wounds > 0) && (!(t.al === "break" || t.ally) || a.al != null || (t.ally && TEAMS && !M.houses));
             const fatal = Math.random() < actorLethal(a, lethal);
             let cands = weighted(M.T.filter((t) => fits(t) && (t.k.length > 0) === fatal), crowdMul);

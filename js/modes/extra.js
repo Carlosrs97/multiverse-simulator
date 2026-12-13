@@ -135,3 +135,99 @@ export const COURT = [
   T("w",1,"Las fiebres del campamento se llevan a varios soldados de {hA}.","Camp fever takes several of {hA}'s soldiers.",{fx:(X,a)=>X.stat(a,"army",-5)}),
   T("w",1,"{A} encuentra un vado secreto que acorta la marcha de {hA} un día entero.","{A} finds a secret ford that shortens {hA}'s march by a whole day.",{xp:[0],fx:(X,a)=>X.stat(a,"army",2)})
 ];
+
+// ---- Eventos de cada terreno: solo ocurren donde tienen sentido ----
+const B = (bio) => ({ bio });
+export const TERRAIN = [
+  // bosque
+  T("d",1,"{A} sigue el rastro de un ciervo por el bosque y vuelve con la cena.","{A} tracks a deer through the woods and comes back with dinner.",{eat:[0],get:"food",...B(["forest"])}),
+  T("d",1,"{A} encuentra un panal en un tronco hueco. Le pican, pero merece la pena.","{A} finds a honeycomb in a hollow trunk. Gets stung, but it's worth it.",{eat:[0],...B(["forest"])}),
+  T("n",1,"{A} duerme en lo alto de un árbol, atad{A:o} a una rama para no caerse.","{A} sleeps high up a tree, tied to a branch so as not to fall.",{...B(["forest"])}),
+  T("d",2,"{A} tiende una emboscada a {B} desde la maleza. No le da tiempo ni a girarse.","{A} ambushes {B} from the undergrowth. {B:they} doesn't even have time to turn.",{k:[1],by:[0],...B(["forest"]),w:0.8}),
+  T("d",2,"{A} y {B} se pierden juntos en lo más espeso del bosque y salen amigos.","{A} and {B} get lost together deep in the woods and come out friends.",{fx:(X,a,b)=>X.both(a,b,20),...B(["forest"])}),
+  T("d",1,"Una rama seca cruje bajo {A} y delata su escondite. Sale corriendo a tiempo.","A dry branch snaps under {A} and gives away the hiding spot. {A:they} runs just in time.",{...B(["forest"])}),
+  // pradera
+  T("d",1,"{A} cruza la pradera a la carrera: en campo abierto se siente un blanco fácil.","{A} sprints across the meadow: out in the open {A:they} feels like an easy target.",{...B(["meadow"])}),
+  T("d",1,"{A} encuentra fresas silvestres entre la hierba alta.","{A} finds wild strawberries in the tall grass.",{eat:[0],get:"food",...B(["meadow"])}),
+  T("d",2,"{A} ve venir a {B} desde lejos en la pradera y le espera con el arma preparada. {B} se lo piensa y se va.","{A} sees {B} coming from afar across the meadow and waits, weapon ready. {B} thinks twice and leaves.",{...B(["meadow"])}),
+  T("d",2,"{A} persigue a {B} por campo abierto hasta que {B} no puede más.","{A} chases {B} across open ground until {B} can't go on.",{k:[1],by:[0],...B(["meadow"]),w:0.7}),
+  T("n",1,"Tumbad{A:o} en la hierba alta, {A} pasa la noche escondid{A:o} a la vista de todos.","Lying in the tall grass, {A} spends the night hidden in plain sight.",{...B(["meadow"])}),
+  // lago
+  T("d",1,"{A} pesca en el lago con una lanza improvisada. Hoy hay suerte.","{A} spearfishes in the lake with a makeshift spear. Lucky today.",{eat:[0],get:"food",...B(["lake"])}),
+  T("d",1,"{A} se da un baño en el lago y se siente persona por primera vez en días.","{A} bathes in the lake and feels human for the first time in days.",{drink:[0],...B(["lake"])}),
+  T("d",2,"{A} hunde a {B} en el agua del lago hasta que deja de moverse.","{A} holds {B} under the lake water until {B:they} stops moving.",{k:[1],by:[0],...B(["lake"]),w:0.6}),
+  T("d",2,"{A} saca a {B} del lago cuando estaba a punto de ahogarse.","{A} pulls {B} out of the lake just before {B:they} drowns.",{fx:(X,a,b)=>X.add(b,a,40),...B(["lake"])}),
+  T("d",1,"{A} construye una balsa y cruza el lago sin mojarse. Casi.","{A} builds a raft and crosses the lake without getting wet. Almost.",{kind:"comic",...B(["lake"])}),
+  // pantano
+  T("d",1,"Una sanguijuela del pantano se pega a {A}. Tarda una hora en quitársela.","A swamp leech latches onto {A}. It takes an hour to get it off.",{kind:"comic",...B(["swamp"])}),
+  T("d",1,"{A} se hunde en el fango del pantano hasta la cintura. Sale a duras penas.","{A} sinks into the swamp mud up to the waist. Barely gets out.",{wound:[0],...B(["swamp"])}),
+  T("d",1,"{A} se hunde en el lodazal y nadie llega a tiempo.","{A} sinks into the bog and no one gets there in time.",{k:[0],...B(["swamp"]),w:0.3}),
+  T("n",1,"Los ruidos del pantano no dejan dormir a {A}. Algo se mueve en el agua.","The swamp noises keep {A} awake. Something moves in the water.",{...B(["swamp"])}),
+  T("d",2,"{A} empuja a {B} a la parte más profunda del pantano.","{A} pushes {B} into the deepest part of the swamp.",{k:[1],by:[0],...B(["swamp"]),w:0.5}),
+  // montaña
+  T("d",1,"{A} sube a la cumbre y ve el mapa entero. Ahora sabe dónde está cada uno.","{A} climbs to the summit and sees the whole map. Now {A:they} knows where everyone is.",{xp:[0],...B(["mountain"])}),
+  T("d",1,"Un desprendimiento de rocas casi aplasta a {A} en la ladera.","A rockslide almost crushes {A} on the slope.",{wound:[0],...B(["mountain"])}),
+  T("d",2,"{A} empuja a {B} por el barranco durante una pelea.","{A} pushes {B} off the ravine during a fight.",{k:[1],by:[0],...B(["mountain"]),w:0.7}),
+  T("d",2,"{A} y {B} se atan con una cuerda para cruzar la cornisa. Ninguno suelta al otro.","{A} and {B} rope themselves together to cross the ledge. Neither lets go.",{need:"rope",fx:(X,a,b)=>X.both(a,b,25),...B(["mountain"])}),
+  T("n",1,"El frío de la montaña cala hasta los huesos de {A}.","The mountain cold seeps into {A}'s bones.",{...B(["mountain"])}),
+  // cuevas
+  T("d",1,"{A} explora una cueva con una antorcha y encuentra pinturas antiguas en la pared.","{A} explores a cave by torchlight and finds ancient paintings on the wall.",{need:"torch",xp:[0],...B(["caves"])}),
+  T("d",1,"{A} se golpea la cabeza con una estalactita. Ve estrellas un buen rato.","{A} hits {A:their} head on a stalactite. Sees stars for a good while.",{kind:"comic",...B(["caves"])}),
+  T("n",1,"Murciélagos salen en tromba de la cueva y {A} grita como nunca.","Bats burst out of the cave and {A} screams like never before.",{kind:"comic",...B(["caves"])}),
+  T("d",2,"{A} espera a {B} en la oscuridad de la gruta. {B} no llega a ver de dónde viene el golpe.","{A} waits for {B} in the darkness of the grotto. {B} never sees where the blow comes from.",{k:[1],by:[0],...B(["caves"]),w:0.7}),
+  T("d",1,"{A} encuentra agua filtrándose por la roca de la cueva. Fresca y limpia.","{A} finds water seeping through the cave rock. Cool and clean.",{drink:[0],get:"water",...B(["caves"])}),
+  // desierto
+  T("d",1,"{A} encuentra un oasis entre las dunas. Bebe hasta no poder más.","{A} finds an oasis among the dunes. Drinks until {A:they} can't anymore.",{drink:[0],get:"water",...B(["desert"])}),
+  T("d",1,"Un escorpión pica a {A} en el tobillo.","A scorpion stings {A} on the ankle.",{wound:[0],...B(["desert"])}),
+  T("d",1,"{A} camina toda la tarde por el desierto sin una gota de agua. Las fuerzas se le van.","{A} walks across the desert all afternoon without a drop of water. {A:their} strength fades.",{...B(["desert"])}),
+  T("d",2,"{A} y {B} se reparten la última agua en mitad del desierto. Nace algo más que una alianza.","{A} and {B} split the last water in the middle of the desert. Something more than an alliance is born.",{need:"water",use:true,fx:(X,a,b)=>X.both(a,b,30),...B(["desert"])}),
+  T("d",1,"{A} cae en arenas movedizas y desaparece bajo las dunas.","{A} falls into quicksand and disappears beneath the dunes.",{k:[0],...B(["desert"]),w:0.3}),
+  // ruinas
+  T("d",1,"{A} rebusca entre las ruinas y encuentra una caja intacta.","{A} rummages through the ruins and finds an intact box.",{get:"pack",...B(["ruins"])}),
+  T("d",1,"Un muro derruido se viene abajo junto a {A}.","A crumbling wall collapses next to {A}.",{wound:[0],...B(["ruins"])}),
+  T("d",2,"{A} y {B} se esconden en las ruinas y se cuentan qué había aquí antes.","{A} and {B} hide in the ruins and wonder what used to be here.",{fx:(X,a,b)=>X.both(a,b,12),...B(["ruins"])}),
+  T("d",2,"{A} usa las ruinas para acorralar a {B} en un callejón sin salida.","{A} uses the ruins to corner {B} in a dead end.",{k:[1],by:[0],...B(["ruins"]),w:0.7}),
+  T("n",1,"{A} oye pasos entre las columnas rotas. Pasa la noche en vela.","{A} hears footsteps among the broken columns. Spends the night awake.",{...B(["ruins"])}),
+  // ciudad y barrios (apocalipsis)
+  T("d",1,"{A} entra en una farmacia saqueada y encuentra un botiquín que se les pasó a todos.","{A} enters a looted pharmacy and finds a med kit everyone missed.",{get:"medkit",...B(["city","suburb"])}),
+  T("d",1,"{A} sube a una azotea y desde allí vigila la calle entera.","{A} climbs onto a rooftop and watches the whole street from there.",{xp:[0],...B(["city"])}),
+  T("d",1,"{A} encuentra un coche con las llaves puestas. No arranca.","{A} finds a car with the keys in. It won't start.",{kind:"comic",...B(["city","suburb"])}),
+  T("d",1,"{A} vacía una despensa en una casa de los barrios. Hoy se cena bien.","{A} empties a pantry in a suburban house. Good dinner tonight.",{eat:[0],get:"food",...B(["suburb"])}),
+  T("d",2,"{A} y {B} se atrincheran en un portal y se turnan para hacer guardia.","{A} and {B} barricade themselves in a doorway and take turns on watch.",{fx:(X,a,b)=>X.both(a,b,15),...B(["city","suburb"])}),
+  T("d",2,"{A} deja caer algo pesado desde un tejado justo encima de {B}.","{A} drops something heavy from a rooftop right on top of {B}.",{k:[1],by:[0],...B(["city"]),w:0.6}),
+  T("n",1,"La alarma de un coche suena en mitad de la noche. {A} no pega ojo.","A car alarm goes off in the middle of the night. {A} doesn't sleep a wink.",{...B(["city","suburb"])})
+];
+
+// ---- Más eventos para cualquier sitio ----
+export const MORE = [
+  T("d",1,"{A} afila su arma durante horas. Por si acaso.","{A} sharpens {A:their} weapon for hours. Just in case.",{xp:[0]}),
+  T("d",1,"{A} encuentra una mochila abandonada con una nota: \"Lo siento\".","{A} finds an abandoned backpack with a note: \"I'm sorry\".",{get:"pack"}),
+  T("d",1,"{A} practica puntería con piedras contra un tronco. Mejora mucho.","{A} practises aim by throwing stones at a trunk. Gets much better.",{xp:[0]}),
+  T("n",1,"{A} hace guardia toda la noche y no pasa nada. Lo cual también da miedo.","{A} keeps watch all night and nothing happens. Which is scary too.",{}),
+  T("d",2,"{A} y {B} se cruzan, se miran y deciden que hoy no es el día.","{A} and {B} cross paths, stare at each other, and decide today isn't the day.",{}),
+  T("d",2,"{A} roba a {B} mientras le habla de lo mucho que confía en {B:el}.","{A} robs {B} while telling {B:them} how much {A:they} trusts {B:them}.",{steal:true,fx:(X,a,b)=>X.add(b,a,-20)}),
+  T("d",2,"{A} le enseña a {B} a fabricar trampas.","{A} teaches {B} to build traps.",{xp:[1],fx:(X,a,b)=>X.both(a,b,10)}),
+  T("d",2,"{A} hiere a {B} con una trampa que había preparado.","{A} wounds {B} with a trap {A:they} had set.",{wound:[1],fx:(X,a,b)=>X.add(b,a,-30)}),
+  T("d",2,"{A} desafía a {B} a un duelo. {B} gana sin despeinarse.","{A} challenges {B} to a duel. {B} wins without breaking a sweat.",{k:[0],by:[1],w:0.6}),
+  T("d",3,"{A}, {B} y {C} se reparten un botín. Nadie queda contento.","{A}, {B} and {C} split a haul. Nobody's happy.",{get:"pack",fx:(X,a,b,c)=>{X.both(b,c,-8)}}),
+  T("d",3,"{A} convence a {B} y {C} de que no se maten entre ellos. Por hoy.","{A} talks {B} and {C} out of killing each other. For today.",{req:(X,a,b,c)=>X.avg(b,c)<0,fx:(X,a,b,c)=>X.both(b,c,15)}),
+  T("n",2,"{A} y {B} comparten una manta y hablan de lo que echan de menos.","{A} and {B} share a blanket and talk about what they miss.",{fx:(X,a,b)=>X.both(a,b,14)})
+];
+
+// ---- Guerra de Casas en el mapa: escaramuzas y viajes según el terreno ----
+export const COURT_FIELD = [
+  T("w",1,"La columna de {hA} se pierde en el bosque y llega tarde a la cita.","{hA}'s column gets lost in the forest and arrives late.",{bio:["forest"],fx:(X,a)=>X.stat(a,"army",-2)}),
+  T("w",2,"{A} tiende una emboscada a {B} en el bosque. La escolta de {B} cae entera.","{A} ambushes {B} in the forest. {B}'s whole escort falls.",{bio:["forest"],req:(X,a,b)=>X.hs(a,b)==="war",fx:(X,a,b)=>X.stat(b,"army",-6)}),
+  T("w",1,"La caballería de {hA} arrasa en campo abierto.","{hA}'s cavalry sweeps the open field.",{bio:["meadow"],fx:(X,a)=>X.stat(a,"army",4)}),
+  T("w",1,"{A} cruza el río con sus hombres. Varios se ahogan en la corriente.","{A} crosses the river with {A:their} men. Several drown in the current.",{bio:["lake","swamp"],fx:(X,a)=>X.stat(a,"army",-4)}),
+  T("w",1,"Las fiebres del pantano diezman a los soldados de {hA}.","Swamp fever decimates {hA}'s soldiers.",{bio:["swamp"],fx:(X,a)=>X.stat(a,"army",-5)}),
+  T("w",1,"{A} ocupa el paso de montaña: nadie puede cruzar sin su permiso.","{A} takes the mountain pass: no one crosses without {A:their} leave.",{bio:["mountain"],xp:[0],fx:(X,a)=>X.stat(a,"diplo",3)}),
+  T("w",2,"{A} y {B} pelean en un desfiladero. Solo uno baja.","{A} and {B} fight in a gorge. Only one comes down.",{bio:["mountain"],k:[1],by:[0],req:(X,a,b)=>X.hs(a,b)==="war",w:0.6}),
+  T("w",1,"{A} esconde el tesoro de {hA} en una cueva que solo conoce {A:el}.","{A} hides {hA}'s treasure in a cave only {A:they} knows.",{bio:["caves"],fx:(X,a)=>X.stat(a,"wealth",5)}),
+  T("w",1,"El sol del desierto agota a la tropa de {hA}. Tienen que volver atrás.","The desert sun exhausts {hA}'s troops. They have to turn back.",{bio:["desert"],fx:(X,a)=>X.stat(a,"army",-3)}),
+  T("w",1,"{A} encuentra entre las ruinas el escudo de una casa ya olvidada.","{A} finds among the ruins the crest of a long-forgotten house.",{bio:["ruins"],xp:[0],fx:(X,a)=>X.stat(a,"diplo",2)}),
+  T("w",2,"{A} y {B} se encuentran en las ruinas para negociar en secreto.","{A} and {B} meet in the ruins to negotiate in secret.",{bio:["ruins"],fx:(X,a,b)=>X.both(a,b,15)}),
+  T("c",1,"{A} organiza un torneo en {hA}. El pueblo le adora.","{A} holds a tournament at {hA}. The people adore {A:them}.",{fx:(X,a)=>X.stat(a,"diplo",4)}),
+  T("c",2,"{A} y {B} juegan al ajedrez toda la noche. {B} gana y {A} no lo soporta.","{A} and {B} play chess all night. {B} wins and {A} can't stand it.",{kind:"comic",fx:(X,a,b)=>X.add(a,b,-6)}),
+  T("c",1,"Un juglar compone una canción burlándose de {A}. Toda la corte la canta.","A minstrel writes a song mocking {A}. The whole court sings it.",{kind:"comic",fx:(X,a)=>X.stat(a,"diplo",-2)})
+];
